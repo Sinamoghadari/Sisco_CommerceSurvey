@@ -6,7 +6,6 @@ import type { TrainingCourseRecord } from '~/composables/Sisco_Certificates/useT
 
 // تنظیمات متای صفحه
 definePageMeta({
-  layout: false,
   title: 'اطلاعات دوره های آموزشی پرسنل',
 })
 

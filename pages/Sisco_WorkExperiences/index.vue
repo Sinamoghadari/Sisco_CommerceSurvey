@@ -6,7 +6,6 @@ import type { OrganizationRecord } from '~/composables/Sisco_WorkExperiences/use
 
 // تنظیمات متای صفحه
 definePageMeta({
-  layout: false,
   title: 'سوابق کاری پرسنل',
 })
 

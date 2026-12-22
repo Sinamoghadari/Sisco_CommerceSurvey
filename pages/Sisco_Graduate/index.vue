@@ -6,7 +6,6 @@ import type { EducationRecord } from '~/composables/Sisco_Graduate/useEducationR
 
 // تنظیمات متای صفحه
 definePageMeta({
-  layout: false,
   title: 'اطلاعات تحصیلی پرسنل',
 })
 
