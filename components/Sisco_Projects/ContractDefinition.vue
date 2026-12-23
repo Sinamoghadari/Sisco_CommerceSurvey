@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue'
+import Swal from 'sweetalert2'
 import AddendumForm from '~/components/Sisco_Projects/AddendumForm.vue'
 import ContractConfirmationModal from '~/components/Sisco_Projects/ContractConfirmationModal.vue'
 import ContractSubTabs from '~/components/Sisco_Projects/ContractSubTabs.vue'
@@ -29,8 +30,9 @@ const activeSubTab = ref<Step>('initial')
 const isFinalConfirmOpen = ref(false)
 const savingFinal = ref(false)
 const finalSaved = ref(false)
-const statusMessage = ref('')
-const statusType = ref<'success' | 'error'>('success')
+const errorMessage = ref('')
+/** کلید بازسازی فرم‌ها برای پاک شدن کامل مقادیر پس از ثبت نهایی */
+const resetToken = ref(0)
 
 /** داده‌های ثبت‌شده‌ی هر مرحله (حافظه‌ی کلاینت) */
 const submitted = reactive<{
@@ -163,12 +165,21 @@ async function onFinalConfirm() {
 
     finalSaved.value = true
     isFinalConfirmOpen.value = false
-    statusType.value = 'success'
-    statusMessage.value = 'اطلاعات به‌طور کامل ثبت شد.'
+    errorMessage.value = ''
+
+    // پاک شدن کامل فضای کاری پس از ثبت نهایی؛ آماده‌ی ثبت قرارداد جدید
+    resetWorkspace()
+
+    // بازخورد موفقیت فقط یک‌بار و به‌صورت مودال
+    await Swal.fire({
+      icon: 'success',
+      text: 'اطلاعات به‌طور کامل ثبت شد.',
+      confirmButtonText: 'متوجه شدم',
+      allowOutsideClick: true,
+    })
   }
   catch {
-    statusType.value = 'error'
-    statusMessage.value = 'ثبت نهایی با خطا روبرو شد. داده‌ها حفظ شده‌اند؛ لطفاً دوباره تلاش کنید.'
+    errorMessage.value = 'ثبت نهایی با خطا روبرو شد. داده‌ها حفظ شده‌اند؛ لطفاً دوباره تلاش کنید.'
     isFinalConfirmOpen.value = false
   }
   finally {
@@ -177,8 +188,27 @@ async function onFinalConfirm() {
   }
 }
 
-function dismissStatus() {
-  statusMessage.value = ''
+/** بازگرداندن کامل فضای کاری به حالت اولیه */
+function resetWorkspace() {
+  submitted.initial = null
+  submitted.addendum = null
+  submitted.replan = null
+
+  drafts.initial = null
+  drafts.addendum = null
+  drafts.replan = null
+
+  completed.initial = false
+  completed.addendum = false
+  completed.replan = false
+
+  finalSaved.value = false
+  activeSubTab.value = 'initial'
+  resetToken.value += 1
+}
+
+function dismissError() {
+  errorMessage.value = ''
 }
 </script>
 
@@ -201,7 +231,7 @@ function dismissStatus() {
 
     <ContractSubTabs v-model="activeSubTab" :disabled-steps="disabledSteps" />
 
-    <div class="mt-5">
+    <div class="mt-5" :key="resetToken">
       <InitialContractForm
         v-if="activeSubTab === 'initial'"
         :initial="initialSource"
@@ -251,30 +281,25 @@ function dismissStatus() {
       </button>
     </div>
 
-    <!-- پیام وضعیت -->
+    <!-- پیام خطای ثبت نهایی (بازخورد موفقیت به‌صورت مودال نمایش داده می‌شود) -->
     <div
-      v-if="statusMessage"
-      role="status"
-      :class="[
-        'mt-4 flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm',
-        statusType === 'success'
-          ? 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
-          : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/50 dark:bg-red-500/10 dark:text-red-300',
-      ]"
+      v-if="errorMessage"
+      role="alert"
+      class="mt-4 flex items-start justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/50 dark:bg-red-500/10 dark:text-red-300"
     >
       <span class="flex items-start gap-2">
         <Icon
-          :icon="statusType === 'success' ? 'lucide:check' : 'lucide:alert-circle'"
+          icon="lucide:alert-circle"
           class="mt-0.5 h-4 w-4 flex-shrink-0"
           aria-hidden="true"
         />
-        <span>{{ statusMessage }}</span>
+        <span>{{ errorMessage }}</span>
       </span>
       <button
         type="button"
         class="flex-shrink-0 rounded p-1 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 dark:hover:bg-slate-800"
         aria-label="بستن پیام"
-        @click="dismissStatus"
+        @click="dismissError"
       >
         <Icon icon="lucide:x" class="h-4 w-4" aria-hidden="true" />
       </button>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
-import AddendumPreviewCard from '~/components/Sisco_Projects/AddendumPreviewCard.vue'
 import FormFieldError from '~/components/Sisco_Projects/FormFieldError.vue'
 import JalaliDateInput from '~/components/Sisco_Projects/JalaliDateInput.vue'
 import {
@@ -19,7 +18,7 @@ type ReplanDraft = Omit<ReplanPayload, 'hasReplan' | 'relatedToAddendum' | 'repl
 }
 
 /**
- * فرم «replan» با رفتار شرطی و پیش‌نمایش الحاقیه‌ی انتخاب‌شده.
+ * فرم «replan» با رفتار شرطی.
  * ارسال فقط داده را به مرحله‌ی والد برمی‌گرداند (بدون مودال و بدون JSON).
  */
 const props = withDefaults(
@@ -107,10 +106,6 @@ const selectableAddendums = computed(() => {
 
 const availableAddendumNumbers = computed(() =>
   selectableAddendums.value.map(item => item.addendumIndex as number),
-)
-
-const selectedAddendum = computed(() =>
-  selectableAddendums.value.find(item => item.addendumIndex === form.relatedAddendumNumber) ?? null,
 )
 
 const errors = computed(() => {
@@ -337,10 +332,6 @@ watch(form, () => {
               >
                 {{ loadError }}
               </p>
-            </div>
-
-            <div class="sm:col-span-2">
-              <AddendumPreviewCard :addendum="selectedAddendum" />
             </div>
           </template>
 
