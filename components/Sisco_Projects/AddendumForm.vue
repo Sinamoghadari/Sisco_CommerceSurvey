@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import CompactNumberSelect from '~/components/Sisco_Projects/CompactNumberSelect.vue'
 import CurrencyAmountFields from '~/components/Sisco_Projects/CurrencyAmountFields.vue'
 import FormFieldError from '~/components/Sisco_Projects/FormFieldError.vue'
 import JalaliDateInput from '~/components/Sisco_Projects/JalaliDateInput.vue'
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '~/composables/Sisco_Projects/useButtonStyles'
 import {
   ADDENDUM_NUMBERS,
   ADDENDUM_TYPES,
@@ -26,10 +28,13 @@ const props = withDefaults(
   defineProps<{
     initial?: AddendumPayload | null
     showPrevious?: boolean
+    /** پنهان کردن دکمه‌های اقدام (برای استفاده‌ی درون‌خطی در «مشاهده قراردادها») */
+    hideActions?: boolean
   }>(),
   {
     initial: null,
     showPrevious: false,
+    hideActions: false,
   },
 )
 
@@ -59,7 +64,7 @@ const attempted = ref(false)
 const ready = ref(false)
 const suppressDirty = ref(false)
 
-const touched = reactive({
+const touched = reactive<Record<string, boolean>>({
   hasAddendum: false,
   addendumIndex: false,
   addendumCode: false,
@@ -121,9 +126,8 @@ function errorFor(key: ErrorKey): string {
   return errors.value[key]
 }
 
-function onAddendumIndexChange(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
-  form.addendumIndex = value === '' ? null : Number(value)
+function onAddendumNumberChange(value: number | null) {
+  form.addendumIndex = value
   touched.addendumIndex = true
 }
 
@@ -157,11 +161,20 @@ function buildPayload(): AddendumPayload {
   }
 }
 
-function handleSubmit() {
+/** اعتبارسنجی فرم؛ در صورت نامعتبر بودن false برمی‌گرداند */
+function validate(): boolean {
   attempted.value = true
 
   if (Object.values(errors.value).some(Boolean)) {
     focusFirstInvalid()
+    return false
+  }
+
+  return true
+}
+
+function handleSubmit() {
+  if (!validate()) {
     return
   }
 
@@ -180,7 +193,7 @@ function reset() {
   })
 }
 
-defineExpose({ reset })
+defineExpose({ reset, validate, getPayload: buildPayload })
 
 watch(form, () => {
   if (ready.value && !suppressDirty.value) {
@@ -237,38 +250,17 @@ onMounted(() => {
 
         <template v-if="hasAddendum">
           <!-- الحاقیه شماره -->
-          <div>
-            <label
-              for="sisco-addendum-index"
-              class="mb-1.5 block text-sm font-bold text-slate-700 dark:text-slate-300"
-            >
-              الحاقیه شماره <span class="text-red-500" aria-hidden="true">*</span>
-            </label>
-            <select
-              id="sisco-addendum-index"
-              :value="form.addendumIndex === null ? '' : String(form.addendumIndex)"
-              :class="[
-                'w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-slate-700 shadow-sm transition-colors focus:outline-none focus:ring-2 dark:bg-slate-900 dark:text-slate-100',
-                errorFor('addendumIndex')
-                  ? 'border-red-400 focus:border-red-500 focus:ring-red-500/30 dark:border-red-500/70'
-                  : 'border-slate-300 focus:border-slate-900 focus:ring-slate-900/10 dark:border-slate-700',
-              ]"
-              :aria-invalid="Boolean(errorFor('addendumIndex'))"
-              :aria-describedby="errorFor('addendumIndex') ? 'sisco-addendum-index-error' : undefined"
-              @change="onAddendumIndexChange"
-            >
-              <option value="" disabled>
-                انتخاب کنید
-              </option>
-              <option v-for="number in ADDENDUM_NUMBERS" :key="number" :value="String(number)">
-                {{ number.toLocaleString('fa-IR') }}
-              </option>
-            </select>
-            <FormFieldError
-              error-id="sisco-addendum-index-error"
-              :message="errorFor('addendumIndex')"
-            />
-          </div>
+          <CompactNumberSelect
+            id="sisco-addendum-index"
+            label="الحاقیه شماره"
+            required
+            :model-value="form.addendumIndex"
+            :options="ADDENDUM_NUMBERS"
+            :error="errorFor('addendumIndex')"
+            error-id="sisco-addendum-index-error"
+            @update:model-value="onAddendumNumberChange"
+            @blur="touched.addendumIndex = true"
+          />
 
           <!-- شماره الحاقیه -->
           <div>
@@ -367,10 +359,10 @@ onMounted(() => {
         </template>
       </div>
 
-      <div class="mt-5 flex items-center justify-between">
+      <div v-if="!hideActions" class="mt-5 flex items-center justify-between">
         <button
           type="submit"
-          class="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+          :class="PRIMARY_BUTTON"
         >
           ارسال
         </button>
@@ -378,7 +370,7 @@ onMounted(() => {
         <button
           v-if="showPrevious"
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          :class="SECONDARY_BUTTON"
           @click="emit('previous')"
         >
           صفحه قبل

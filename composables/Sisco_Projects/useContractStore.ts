@@ -54,6 +54,14 @@ export interface ReplanPayload {
   replanDate: string | null
 }
 
+/** رکورد ذخیره‌شده در فایل JSON (با فضاهایی که سرور اضافه می‌کند) */
+export type StoredRecord<T> = T & {
+  /** شناسه‌ی کلاینت برای ردیابی ویرایش یک رکورد */
+  id?: string
+  /** زمان ثبت در سرور */
+  submittedAt?: string
+}
+
 /** تبدیل تاریخ به رشته‌ی ISO بدون ساعت (برای نگهداری در JSON) */
 export function toIsoDate(date: Date | null | undefined): string | null {
   if (!date) {

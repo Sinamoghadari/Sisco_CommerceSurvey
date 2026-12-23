@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import FormFieldError from '~/components/Sisco_Projects/FormFieldError.vue'
 import JalaliDateInput from '~/components/Sisco_Projects/JalaliDateInput.vue'
+import { PRIMARY_BUTTON } from '~/composables/Sisco_Projects/useButtonStyles'
 import {
   MULTIPLE_FILES_MESSAGE,
   REQUIRED_DATE_MESSAGE,
@@ -254,7 +255,7 @@ defineExpose({ reset })
       <div class="mt-5 flex items-center justify-end">
         <button
           type="submit"
-          class="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/40 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+          :class="PRIMARY_BUTTON"
         >
           ثبت گزارش
         </button>

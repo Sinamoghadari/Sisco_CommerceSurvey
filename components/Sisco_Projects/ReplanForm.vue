@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import FormFieldError from '~/components/Sisco_Projects/FormFieldError.vue'
 import JalaliDateInput from '~/components/Sisco_Projects/JalaliDateInput.vue'
+import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '~/composables/Sisco_Projects/useButtonStyles'
 import {
   isoToDate,
   toIsoDate,
@@ -27,11 +28,14 @@ const props = withDefaults(
     showPrevious?: boolean
     /** الحاقیه‌های موجود در حافظه‌ی کلاینت (مرحله‌ی قبل) */
     availableAddendums?: AddendumPayload[]
+    /** پنهان کردن دکمه‌های اقدام (برای استفاده‌ی درون‌خطی در «مشاهده قراردادها») */
+    hideActions?: boolean
   }>(),
   {
     initial: null,
     showPrevious: false,
     availableAddendums: () => [],
+    hideActions: false,
   },
 )
 
@@ -63,7 +67,7 @@ const attempted = ref(false)
 const ready = ref(false)
 const suppressDirty = ref(false)
 
-const touched = reactive({
+const touched = reactive<Record<string, boolean>>({
   hasReplan: false,
   relatedToAddendum: false,
   relatedAddendumNumber: false,
@@ -171,11 +175,20 @@ function buildPayload(): ReplanPayload {
   }
 }
 
-function handleSubmit() {
+/** اعتبارسنجی فرم؛ در صورت نامعتبر بودن false برمی‌گرداند */
+function validate(): boolean {
   attempted.value = true
 
   if (Object.values(errors.value).some(Boolean)) {
     focusFirstInvalid()
+    return false
+  }
+
+  return true
+}
+
+function handleSubmit() {
+  if (!validate()) {
     return
   }
 
@@ -194,7 +207,7 @@ function reset() {
   })
 }
 
-defineExpose({ reset })
+defineExpose({ reset, validate, getPayload: buildPayload })
 
 watch(form, () => {
   if (ready.value && !suppressDirty.value) {
@@ -349,10 +362,10 @@ watch(form, () => {
         </template>
       </div>
 
-      <div class="mt-5 flex items-center justify-between">
+      <div v-if="!hideActions" class="mt-5 flex items-center justify-between">
         <button
           type="submit"
-          class="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+          :class="PRIMARY_BUTTON"
         >
           ارسال
         </button>
@@ -360,7 +373,7 @@ watch(form, () => {
         <button
           v-if="showPrevious"
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          :class="SECONDARY_BUTTON"
           @click="emit('previous')"
         >
           صفحه قبل

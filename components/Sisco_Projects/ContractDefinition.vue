@@ -7,6 +7,7 @@ import ContractSubTabs from '~/components/Sisco_Projects/ContractSubTabs.vue'
 import ContractSummaryTable from '~/components/Sisco_Projects/ContractSummaryTable.vue'
 import InitialContractForm from '~/components/Sisco_Projects/InitialContractForm.vue'
 import ReplanForm from '~/components/Sisco_Projects/ReplanForm.vue'
+import { PRIMARY_BUTTON } from '~/composables/Sisco_Projects/useButtonStyles'
 import {
   useContractStore,
   type AddendumPayload,
@@ -274,7 +275,7 @@ function dismissError() {
       <button
         type="button"
         :disabled="finalSaved || savingFinal"
-        class="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-8 py-3 text-sm font-bold text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/40 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+        :class="PRIMARY_BUTTON"
         @click="isFinalConfirmOpen = true"
       >
         {{ savingFinal ? 'در حال ثبت...' : 'ارسال نهایی اطلاعات' }}
