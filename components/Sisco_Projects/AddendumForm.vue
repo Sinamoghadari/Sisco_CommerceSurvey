@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import CurrencyAmountFields from '~/components/Sisco_Projects/CurrencyAmountFields.vue'
 import FormFieldError from '~/components/Sisco_Projects/FormFieldError.vue'
 import JalaliDateInput from '~/components/Sisco_Projects/JalaliDateInput.vue'
@@ -7,32 +7,58 @@ import {
   ADDENDUM_NUMBERS,
   ADDENDUM_TYPES,
   HAS_ADDENDUM_OPTIONS,
+  isoToDate,
   toIsoDate,
   type AddendumPayload,
-  type AddendumType,
-  type CurrencyUnit,
 } from '~/composables/Sisco_Projects/useContractStore'
 
+type AddendumDraft = Omit<AddendumPayload, 'hasAddendum' | 'addendumType' | 'newContractDate'> & {
+  hasAddendum: string
+  addendumType: string
+  newContractDate: Date | null
+}
+
 /**
- * فرم «الحاقیه» با رفتار شرطی بر اساس «آیا الحاقیه دارد؟» و «نوع الحاقیه».
- * مقادیر عددی در state به‌صورت عدد خام نگهداری می‌شوند.
+ * فرم «الحاقیه» با رفتار شرطی.
+ * ارسال فقط داده را به مرحله‌ی والد برمی‌گرداند (بدون مودال و بدون JSON).
  */
+const props = withDefaults(
+  defineProps<{
+    initial?: AddendumPayload | null
+    showPrevious?: boolean
+  }>(),
+  {
+    initial: null,
+    showPrevious: false,
+  },
+)
+
 const emit = defineEmits<{
   (e: 'submit', payload: AddendumPayload): void
+  (e: 'draft', payload: AddendumPayload): void
+  (e: 'previous'): void
 }>()
 
-const form = reactive({
-  hasAddendum: '' as 'دارد' | 'ندارد' | '',
-  addendumIndex: null as number | null,
-  addendumCode: '',
-  addendumType: '' as AddendumType | '',
-  newAmountIRR: null as number | null,
-  newAmountForeign: null as number | null,
-  currencyUnit: null as CurrencyUnit | null,
-  newContractDate: null as Date | null,
-})
+function toDraft(): AddendumDraft {
+  const saved = props.initial
+  return {
+    hasAddendum: saved?.hasAddendum ?? '',
+    addendumIndex: saved?.addendumIndex ?? null,
+    addendumCode: saved?.addendumCode ?? '',
+    addendumType: saved?.addendumType ?? '',
+    newAmountIRR: saved?.newAmountIRR ?? null,
+    newAmountForeign: saved?.newAmountForeign ?? null,
+    currencyUnit: saved?.currencyUnit ?? null,
+    newContractDate: isoToDate(saved?.newContractDate),
+  }
+}
+
+const form = reactive<AddendumDraft>(toDraft())
 
 const attempted = ref(false)
+const ready = ref(false)
+const suppressDirty = ref(false)
+
 const touched = reactive({
   hasAddendum: false,
   addendumIndex: false,
@@ -72,15 +98,12 @@ const errors = computed(() => {
     if (!form.addendumType) {
       result.addendumType = 'انتخاب نوع الحاقیه الزامی است.'
     }
-
     if (needsAmount.value && form.newAmountIRR === null) {
       result.newAmountIRR = 'مبلغ ریالی جدید الزامی است.'
     }
-
     if (needsAmount.value && (form.newAmountForeign ?? 0) > 0 && !form.currencyUnit) {
       result.currencyUnit = 'انتخاب واحد ارز الزامی است.'
     }
-
     if (needsDate.value && !form.newContractDate) {
       result.newContractDate = 'تاریخ جدید قرارداد الزامی است.'
     }
@@ -96,6 +119,12 @@ function errorFor(key: ErrorKey): string {
     return ''
   }
   return errors.value[key]
+}
+
+function onAddendumIndexChange(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  form.addendumIndex = value === '' ? null : Number(value)
+  touched.addendumIndex = true
 }
 
 function focusFirstInvalid() {
@@ -115,10 +144,17 @@ function focusFirstInvalid() {
   }
 }
 
-function onAddendumIndexChange(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
-  form.addendumIndex = value === '' ? null : Number(value)
-  touched.addendumIndex = true
+function buildPayload(): AddendumPayload {
+  return {
+    hasAddendum: form.hasAddendum as AddendumPayload['hasAddendum'],
+    addendumIndex: form.addendumIndex,
+    addendumCode: form.addendumCode.trim(),
+    addendumType: form.addendumType as AddendumPayload['addendumType'],
+    newAmountIRR: form.newAmountIRR,
+    newAmountForeign: form.newAmountForeign,
+    currencyUnit: form.currencyUnit,
+    newContractDate: toIsoDate(form.newContractDate),
+  }
 }
 
 function handleSubmit() {
@@ -129,34 +165,32 @@ function handleSubmit() {
     return
   }
 
-  emit('submit', {
-    hasAddendum: form.hasAddendum,
-    addendumIndex: form.addendumIndex,
-    addendumCode: form.addendumCode.trim(),
-    addendumType: form.addendumType,
-    newAmountIRR: form.newAmountIRR,
-    newAmountForeign: form.newAmountForeign,
-    currencyUnit: form.currencyUnit,
-    newContractDate: toIsoDate(form.newContractDate),
-  })
+  emit('submit', buildPayload())
 }
 
 function reset() {
-  form.hasAddendum = ''
-  form.addendumIndex = null
-  form.addendumCode = ''
-  form.addendumType = ''
-  form.newAmountIRR = null
-  form.newAmountForeign = null
-  form.currencyUnit = null
-  form.newContractDate = null
+  suppressDirty.value = true
+  Object.assign(form, toDraft())
   attempted.value = false
   Object.keys(touched).forEach((key) => {
     touched[key as keyof typeof touched] = false
   })
+  nextTick(() => {
+    suppressDirty.value = false
+  })
 }
 
 defineExpose({ reset })
+
+watch(form, () => {
+  if (ready.value && !suppressDirty.value) {
+    emit('draft', buildPayload())
+  }
+}, { deep: true })
+
+onMounted(() => {
+  ready.value = true
+})
 </script>
 
 <template>
@@ -333,12 +367,21 @@ defineExpose({ reset })
         </template>
       </div>
 
-      <div class="mt-5 flex items-center justify-end">
+      <div class="mt-5 flex items-center justify-between">
         <button
           type="submit"
           class="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
         >
           ارسال
+        </button>
+
+        <button
+          v-if="showPrevious"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          @click="emit('previous')"
+        >
+          صفحه قبل
         </button>
       </div>
     </form>

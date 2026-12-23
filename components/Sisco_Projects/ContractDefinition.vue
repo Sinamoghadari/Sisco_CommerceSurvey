@@ -1,78 +1,177 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import AddendumForm from '~/components/Sisco_Projects/AddendumForm.vue'
 import ContractConfirmationModal from '~/components/Sisco_Projects/ContractConfirmationModal.vue'
 import ContractSubTabs from '~/components/Sisco_Projects/ContractSubTabs.vue'
+import ContractSummaryTable from '~/components/Sisco_Projects/ContractSummaryTable.vue'
 import InitialContractForm from '~/components/Sisco_Projects/InitialContractForm.vue'
 import ReplanForm from '~/components/Sisco_Projects/ReplanForm.vue'
 import {
   useContractStore,
-  type ContractRecordType,
+  type AddendumPayload,
+  type InitialContractPayload,
+  type ReplanPayload,
 } from '~/composables/Sisco_Projects/useContractStore'
 
-type ContractSubTabId = 'initial' | 'addendum' | 'replan'
+type Step = 'initial' | 'addendum' | 'replan'
+
+const STEP_ORDER: Step[] = ['initial', 'addendum', 'replan']
 
 /**
- * بخش «تعریف قرارداد» شامل سه زیربخش قرارداد اولیه، الحاقیه و replan.
- * ثبت نهایی پس از تأیید در مودال و با ذخیره‌ساز mock انجام می‌شود.
+ * بخش «تعریف قرارداد» با گردش کار ترتیبی:
+ * قرارداد اولیه → الحاقیه → replan.
+ * هر مرحله فقط داده را در حافظه‌ی کلاینت نگهداری می‌کند؛
+ * ذخیره‌سازی JSON فقط در step نهایی و پس از تأیید انجام می‌شود.
  */
 const store = useContractStore()
 
-const activeSubTab = ref<ContractSubTabId>('initial')
-const isConfirmOpen = ref(false)
-const saving = ref(false)
-const pending = ref<{ type: ContractRecordType, payload: unknown } | null>(null)
+const activeSubTab = ref<Step>('initial')
+const isFinalConfirmOpen = ref(false)
+const savingFinal = ref(false)
+const finalSaved = ref(false)
 const statusMessage = ref('')
 const statusType = ref<'success' | 'error'>('success')
 
-const initialFormRef = ref<InstanceType<typeof InitialContractForm> | null>(null)
-const addendumFormRef = ref<InstanceType<typeof AddendumForm> | null>(null)
-const replanFormRef = ref<InstanceType<typeof ReplanForm> | null>(null)
+/** داده‌های ثبت‌شده‌ی هر مرحله (حافظه‌ی کلاینت) */
+const submitted = reactive<{
+  initial: InitialContractPayload | null
+  addendum: AddendumPayload | null
+  replan: ReplanPayload | null
+}>({
+  initial: null,
+  addendum: null,
+  replan: null,
+})
 
-function onFormSubmit(type: ContractRecordType, payload: unknown) {
-  pending.value = { type, payload }
-  isConfirmOpen.value = true
+/** وضعیت تکمیل هر مرحله */
+const completed = reactive<Record<Step, boolean>>({
+  initial: false,
+  addendum: false,
+  replan: false,
+})
+
+/**
+ * پیش‌نویس در حال ویرایش هر مرحله.
+ * با جابه‌جایی بین زیربخش‌ها، ویرایش‌های ناتمام از بین نمی‌رود.
+ */
+const drafts = reactive<{
+  initial: InitialContractPayload | null
+  addendum: AddendumPayload | null
+  replan: ReplanPayload | null
+}>({
+  initial: null,
+  addendum: null,
+  replan: null,
+})
+
+/** مقدار نمایشی هر مرحله: پیش‌نویس در حال ویرایش در صورت وجود، وگرنه داده‌ی ثبت‌شده */
+const initialSource = computed<InitialContractPayload | null>(() => drafts.initial ?? submitted.initial)
+const addendumSource = computed<AddendumPayload | null>(() => drafts.addendum ?? submitted.addendum)
+const replanSource = computed<ReplanPayload | null>(() => drafts.replan ?? submitted.replan)
+
+function nextStep(step: Step): Step | null {
+  const index = STEP_ORDER.indexOf(step)
+  return index >= 0 && index < STEP_ORDER.length - 1 ? STEP_ORDER[index + 1] : null
 }
 
-async function onConfirm() {
-  const current = pending.value
-  if (!current) {
+function previousStepOf(step: Step): Step | null {
+  const index = STEP_ORDER.indexOf(step)
+  return index > 0 ? STEP_ORDER[index - 1] : null
+}
+
+/** زیربخش‌های قفل‌شده بر اساس ترتیب گردش کار */
+const disabledSteps = computed<Step[]>(() => {
+  const result: Step[] = []
+  if (!completed.initial) {
+    result.push('addendum', 'replan')
+  }
+  else if (!completed.addendum) {
+    result.push('replan')
+  }
+  return result
+})
+
+const allCompleted = computed(() =>
+  completed.initial && completed.addendum && completed.replan,
+)
+
+const hasAnySubmitted = computed(() =>
+  Boolean(submitted.initial || submitted.addendum || submitted.replan),
+)
+
+const showPrevious = computed(() => previousStepOf(activeSubTab.value) !== null)
+
+/** ثبت مرحله و باز کردن قفل مرحله‌ی بعدی + پیمایش خودکار */
+function onSubmit(step: Step, payload: InitialContractPayload | AddendumPayload | ReplanPayload) {
+  submitted[step] = payload as never
+  completed[step] = true
+  drafts[step] = null
+
+  const next = nextStep(step)
+  if (next) {
+    activeSubTab.value = next
+  }
+}
+
+/**
+ * به‌روزرسانی پیش‌نویس در حال ویرایش.
+ * اگر مرحله‌ی ویرایش‌شده یا مراحل بعدی تکمیل شده باشند، ویرایش آن‌ها را باطل می‌کند
+ * چون داده‌ی آن‌ها ممکن است وابسته به مقدار تغییرکرده باشد.
+ * خودِ پیش‌نویس حفظ می‌شود تا ویرایش‌های ناتمام از بین نرود.
+ */
+function onDraft(step: Step, payload: InitialContractPayload | AddendumPayload | ReplanPayload) {
+  drafts[step] = payload as never
+
+  const index = STEP_ORDER.indexOf(step)
+  const shouldInvalidate = STEP_ORDER.slice(index).some(item => completed[item])
+
+  if (!shouldInvalidate) {
     return
   }
 
-  saving.value = true
-
-  try {
-    await store.save(current.type, current.payload)
-
-    if (current.type === 'initial_contract') {
-      initialFormRef.value?.reset()
-    }
-    else if (current.type === 'addendum') {
-      addendumFormRef.value?.reset()
-    }
-    else {
-      replanFormRef.value?.reset()
-    }
-
-    statusType.value = 'success'
-    statusMessage.value = 'اطلاعات با موفقیت ثبت شد.'
+  for (let i = index; i < STEP_ORDER.length; i++) {
+    completed[STEP_ORDER[i]] = false
+    submitted[STEP_ORDER[i]] = null
   }
-  catch {
-    statusType.value = 'error'
-    statusMessage.value = 'ثبت اطلاعات با خطا روبرو شد. لطفاً دوباره تلاش کنید.'
-  }
-  finally {
-    saving.value = false
-    isConfirmOpen.value = false
-    pending.value = null
-    await nextTick()
+
+  finalSaved.value = false
+}
+
+function goPrevious() {
+  const previous = previousStepOf(activeSubTab.value)
+  if (previous) {
+    activeSubTab.value = previous
   }
 }
 
-function onCancel() {
-  isConfirmOpen.value = false
-  pending.value = null
+function onFinalCancel() {
+  isFinalConfirmOpen.value = false
+}
+
+async function onFinalConfirm() {
+  savingFinal.value = true
+
+  try {
+    await store.saveCombined({
+      initial_contract: submitted.initial,
+      addendum: submitted.addendum,
+      replan: submitted.replan,
+    })
+
+    finalSaved.value = true
+    isFinalConfirmOpen.value = false
+    statusType.value = 'success'
+    statusMessage.value = 'اطلاعات به‌طور کامل ثبت شد.'
+  }
+  catch {
+    statusType.value = 'error'
+    statusMessage.value = 'ثبت نهایی با خطا روبرو شد. داده‌ها حفظ شده‌اند؛ لطفاً دوباره تلاش کنید.'
+    isFinalConfirmOpen.value = false
+  }
+  finally {
+    savingFinal.value = false
+    await nextTick()
+  }
 }
 
 function dismissStatus() {
@@ -97,29 +196,59 @@ function dismissStatus() {
       </h2>
     </div>
 
-    <ContractSubTabs v-model="activeSubTab" />
+    <ContractSubTabs v-model="activeSubTab" :disabled-steps="disabledSteps" />
 
     <div class="mt-5">
       <InitialContractForm
         v-if="activeSubTab === 'initial'"
-        ref="initialFormRef"
-        @submit="onFormSubmit('initial_contract', $event)"
+        :initial="initialSource"
+        :show-previous="showPrevious"
+        @submit="onSubmit('initial', $event)"
+        @draft="onDraft('initial', $event)"
+        @previous="goPrevious"
       />
 
       <AddendumForm
         v-else-if="activeSubTab === 'addendum'"
-        ref="addendumFormRef"
-        @submit="onFormSubmit('addendum', $event)"
+        :initial="addendumSource"
+        :show-previous="showPrevious"
+        @submit="onSubmit('addendum', $event)"
+        @draft="onDraft('addendum', $event)"
+        @previous="goPrevious"
       />
 
       <ReplanForm
         v-else
-        ref="replanFormRef"
-        @submit="onFormSubmit('replan', $event)"
+        :initial="replanSource"
+        :show-previous="showPrevious"
+        :available-addendums="addendumSource ? [addendumSource] : []"
+        @submit="onSubmit('replan', $event)"
+        @draft="onDraft('replan', $event)"
+        @previous="goPrevious"
       />
     </div>
 
-    <!-- پیام وضعیت ثبت -->
+    <!-- جدول خلاصه (همواره پس از اولین ثبت مرحله نمایش داده می‌شود) -->
+    <ContractSummaryTable
+      v-if="hasAnySubmitted"
+      :initial="submitted.initial"
+      :addendum="submitted.addendum"
+      :replan="submitted.replan"
+    />
+
+    <!-- دکمه‌ی ثبت نهایی -->
+    <div v-if="allCompleted" class="mt-6 flex justify-center border-t border-slate-200 pt-5 dark:border-slate-800">
+      <button
+        type="button"
+        :disabled="finalSaved || savingFinal"
+        class="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-8 py-3 text-sm font-bold text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/40 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+        @click="isFinalConfirmOpen = true"
+      >
+        {{ savingFinal ? 'در حال ثبت...' : 'ارسال نهایی اطلاعات' }}
+      </button>
+    </div>
+
+    <!-- پیام وضعیت -->
     <div
       v-if="statusMessage"
       role="status"
@@ -149,10 +278,10 @@ function dismissStatus() {
     </div>
 
     <ContractConfirmationModal
-      :open="isConfirmOpen"
-      :loading="saving"
-      @confirm="onConfirm"
-      @cancel="onCancel"
+      :open="isFinalConfirmOpen"
+      :loading="savingFinal"
+      @confirm="onFinalConfirm"
+      @cancel="onFinalCancel"
     />
   </section>
 </template>

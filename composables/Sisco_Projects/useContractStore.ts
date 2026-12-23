@@ -69,6 +69,36 @@ export function toIsoDate(date: Date | null | undefined): string | null {
   return `${year}-${month}-${day}`
 }
 
+/** تبدیل رشته‌ی ISO به Date (برای پرکردن مجدد فرم‌ها) */
+export function isoToDate(value: string | null | undefined): Date | null {
+  if (!value) {
+    return null
+  }
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+/** نمایش تاریخ به تقویم شمسی برای جدول خلاصه */
+export function formatJalaliDate(value: string | Date | null | undefined): string {
+  if (!value) {
+    return '-'
+  }
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return '-'
+  }
+  try {
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date)
+  }
+  catch {
+    return '-'
+  }
+}
+
 /** ذخیره‌ساز /mock قراردادها */
 export function useContractStore() {
   /** افزودن رکورد به فایل JSON مربوطه */
@@ -85,5 +115,21 @@ export function useContractStore() {
     return Array.isArray(data) ? data : []
   }
 
-  return { save, list }
+  /**
+   * ثبت نهایی: داده‌ی کامل سه بخش به‌صورت مجزا در فایل‌های JSON مربوطه ذخیره می‌شود.
+   * از همان مکانیزم mock موجود (بدون ایجاد بک‌اند جدید) استفاده می‌کند.
+   */
+  async function saveCombined(payload: {
+    initial_contract: InitialContractPayload | null
+    addendum: AddendumPayload | null
+    replan: ReplanPayload | null
+  }) {
+    await Promise.all([
+      save('initial_contract', payload.initial_contract),
+      save('addendum', payload.addendum),
+      save('replan', payload.replan),
+    ])
+  }
+
+  return { save, list, saveCombined }
 }

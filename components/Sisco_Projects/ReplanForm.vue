@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import AddendumPreviewCard from '~/components/Sisco_Projects/AddendumPreviewCard.vue'
 import FormFieldError from '~/components/Sisco_Projects/FormFieldError.vue'
 import JalaliDateInput from '~/components/Sisco_Projects/JalaliDateInput.vue'
 import {
+  isoToDate,
   toIsoDate,
   useContractStore,
   YES_NO_OPTIONS,
@@ -11,27 +12,58 @@ import {
   type ReplanPayload,
 } from '~/composables/Sisco_Projects/useContractStore'
 
+type ReplanDraft = Omit<ReplanPayload, 'hasReplan' | 'relatedToAddendum' | 'replanDate'> & {
+  hasReplan: string
+  relatedToAddendum: string
+  replanDate: Date | null
+}
+
 /**
  * فرم «replan» با رفتار شرطی و پیش‌نمایش الحاقیه‌ی انتخاب‌شده.
+ * ارسال فقط داده را به مرحله‌ی والد برمی‌گرداند (بدون مودال و بدون JSON).
  */
+const props = withDefaults(
+  defineProps<{
+    initial?: ReplanPayload | null
+    showPrevious?: boolean
+    /** الحاقیه‌های موجود در حافظه‌ی کلاینت (مرحله‌ی قبل) */
+    availableAddendums?: AddendumPayload[]
+  }>(),
+  {
+    initial: null,
+    showPrevious: false,
+    availableAddendums: () => [],
+  },
+)
+
 const emit = defineEmits<{
   (e: 'submit', payload: ReplanPayload): void
+  (e: 'draft', payload: ReplanPayload): void
+  (e: 'previous'): void
 }>()
 
 const store = useContractStore()
 
-const form = reactive({
-  hasReplan: '' as 'بله' | 'خیر' | '',
-  relatedToAddendum: '' as 'بله' | 'خیر' | '',
-  relatedAddendumNumber: null as number | null,
-  replanDate: null as Date | null,
-})
+function toDraft(): ReplanDraft {
+  const saved = props.initial
+  return {
+    hasReplan: saved?.hasReplan ?? '',
+    relatedToAddendum: saved?.relatedToAddendum ?? '',
+    relatedAddendumNumber: saved?.relatedAddendumNumber ?? null,
+    replanDate: isoToDate(saved?.replanDate),
+  }
+}
 
-const addendums = ref<AddendumPayload[]>([])
+const form = reactive<ReplanDraft>(toDraft())
+
+const persistedAddendums = ref<AddendumPayload[]>([])
 const loading = ref(true)
 const loadError = ref('')
 
 const attempted = ref(false)
+const ready = ref(false)
+const suppressDirty = ref(false)
+
 const touched = reactive({
   hasReplan: false,
   relatedToAddendum: false,
@@ -41,7 +73,7 @@ const touched = reactive({
 
 onMounted(async () => {
   try {
-    addendums.value = await store.list<AddendumPayload>('addendum')
+    persistedAddendums.value = await store.list<AddendumPayload>('addendum')
   }
   catch {
     loadError.value = 'دریافت فهرست الحاقیه‌ها با خطا روبرو شد.'
@@ -49,6 +81,7 @@ onMounted(async () => {
   finally {
     loading.value = false
   }
+  ready.value = true
 })
 
 const showRelated = computed(() => form.hasReplan === 'بله')
@@ -56,15 +89,28 @@ const showAddendumNumber = computed(() =>
   form.hasReplan === 'بله' && form.relatedToAddendum === 'بله',
 )
 
-const availableAddendumNumbers = computed(() => {
-  const numbers = addendums.value
-    .map(item => item.addendumIndex)
-    .filter((item): item is number => typeof item === 'number' && item !== null)
-  return Array.from(new Set(numbers)).sort((a, b) => a - b)
+/** الحاقیه‌های قابل انتخاب: داده‌ی مرحله‌ی قبل + رکوردهای ذخیره‌شده */
+const selectableAddendums = computed(() => {
+  const merged = [...props.availableAddendums, ...persistedAddendums.value]
+  const byIndex = new Map<number, AddendumPayload>()
+
+  for (const item of merged) {
+    if (item.hasAddendum === 'دارد' && item.addendumIndex !== null) {
+      if (!byIndex.has(item.addendumIndex)) {
+        byIndex.set(item.addendumIndex, item)
+      }
+    }
+  }
+
+  return Array.from(byIndex.values()).sort((a, b) => (a.addendumIndex ?? 0) - (b.addendumIndex ?? 0))
 })
 
+const availableAddendumNumbers = computed(() =>
+  selectableAddendums.value.map(item => item.addendumIndex as number),
+)
+
 const selectedAddendum = computed(() =>
-  addendums.value.find(item => item.addendumIndex === form.relatedAddendumNumber) ?? null,
+  selectableAddendums.value.find(item => item.addendumIndex === form.relatedAddendumNumber) ?? null,
 )
 
 const errors = computed(() => {
@@ -99,6 +145,12 @@ function errorFor(key: ErrorKey): string {
   return errors.value[key]
 }
 
+function onRelatedAddendumChange(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  form.relatedAddendumNumber = value === '' ? null : Number(value)
+  touched.relatedAddendumNumber = true
+}
+
 function focusFirstInvalid() {
   const order: Array<{ key: ErrorKey, id: string }> = [
     { key: 'hasReplan', id: 'sisco-replan-has' },
@@ -113,10 +165,15 @@ function focusFirstInvalid() {
   }
 }
 
-function onRelatedAddendumChange(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
-  form.relatedAddendumNumber = value === '' ? null : Number(value)
-  touched.relatedAddendumNumber = true
+function buildPayload(): ReplanPayload {
+  return {
+    hasReplan: form.hasReplan as ReplanPayload['hasReplan'],
+    relatedToAddendum: showRelated.value
+      ? (form.relatedToAddendum as ReplanPayload['relatedToAddendum'])
+      : null,
+    relatedAddendumNumber: showAddendumNumber.value ? form.relatedAddendumNumber : null,
+    replanDate: toIsoDate(form.replanDate),
+  }
 }
 
 function handleSubmit() {
@@ -127,26 +184,28 @@ function handleSubmit() {
     return
   }
 
-  emit('submit', {
-    hasReplan: form.hasReplan,
-    relatedToAddendum: showRelated.value ? form.relatedToAddendum : null,
-    relatedAddendumNumber: showAddendumNumber.value ? form.relatedAddendumNumber : null,
-    replanDate: toIsoDate(form.replanDate),
-  })
+  emit('submit', buildPayload())
 }
 
 function reset() {
-  form.hasReplan = ''
-  form.relatedToAddendum = ''
-  form.relatedAddendumNumber = null
-  form.replanDate = null
+  suppressDirty.value = true
+  Object.assign(form, toDraft())
   attempted.value = false
   Object.keys(touched).forEach((key) => {
     touched[key as keyof typeof touched] = false
   })
+  nextTick(() => {
+    suppressDirty.value = false
+  })
 }
 
 defineExpose({ reset })
+
+watch(form, () => {
+  if (ready.value && !suppressDirty.value) {
+    emit('draft', buildPayload())
+  }
+}, { deep: true })
 </script>
 
 <template>
@@ -299,12 +358,21 @@ defineExpose({ reset })
         </template>
       </div>
 
-      <div class="mt-5 flex items-center justify-end">
+      <div class="mt-5 flex items-center justify-between">
         <button
           type="submit"
           class="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
         >
           ارسال
+        </button>
+
+        <button
+          v-if="showPrevious"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          @click="emit('previous')"
+        >
+          صفحه قبل
         </button>
       </div>
     </form>

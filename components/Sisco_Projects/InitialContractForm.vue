@@ -1,32 +1,63 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import CurrencyAmountFields from '~/components/Sisco_Projects/CurrencyAmountFields.vue'
+import FormFieldError from '~/components/Sisco_Projects/FormFieldError.vue'
 import JalaliDateInput from '~/components/Sisco_Projects/JalaliDateInput.vue'
 import {
+  isoToDate,
   toIsoDate,
-  type CurrencyUnit,
   type InitialContractPayload,
 } from '~/composables/Sisco_Projects/useContractStore'
 
+type InitialContractDraft = Omit<InitialContractPayload, 'startDate' | 'endDate' | 'handoverDate'> & {
+  startDate: Date | null
+  endDate: Date | null
+  handoverDate: Date | null
+}
+
 /**
  * فرم «قرارداد اولیه».
- * مقادیر عددی در state به‌صورت عدد خام (بدون جداکننده) نگهداری می‌شوند.
+ * مقادیر عددی به‌صورت عدد خام نگهداری می‌شوند؛ تاریخ‌ها به‌صورت Date در state هستند.
+ * ارسال فقط داده را به مرحله‌ی والد برمی‌گرداند (بدون مودال و بدون JSON).
  */
+const props = withDefaults(
+  defineProps<{
+    /** مقادیر ذخیره‌شده‌ی قبلی برای بازبینی/ویرایش */
+    initial?: InitialContractPayload | null
+    /** نمایش دکمه‌ی «صفحه قبل» */
+    showPrevious?: boolean
+  }>(),
+  {
+    initial: null,
+    showPrevious: false,
+  },
+)
+
 const emit = defineEmits<{
   (e: 'submit', payload: InitialContractPayload): void
+  (e: 'draft', payload: InitialContractPayload): void
+  (e: 'previous'): void
 }>()
 
-const form = reactive({
-  contractNumber: '',
-  amountIRR: null as number | null,
-  amountForeign: null as number | null,
-  currencyUnit: null as CurrencyUnit | null,
-  startDate: null as Date | null,
-  endDate: null as Date | null,
-  handoverDate: null as Date | null,
-})
+function toDraft(): InitialContractDraft {
+  const saved = props.initial
+  return {
+    contractNumber: saved?.contractNumber ?? '',
+    amountIRR: saved?.amountIRR ?? null,
+    amountForeign: saved?.amountForeign ?? null,
+    currencyUnit: saved?.currencyUnit ?? null,
+    startDate: isoToDate(saved?.startDate),
+    endDate: isoToDate(saved?.endDate),
+    handoverDate: isoToDate(saved?.handoverDate),
+  }
+}
+
+const form = reactive<InitialContractDraft>(toDraft())
 
 const attempted = ref(false)
+const ready = ref(false)
+const suppressDirty = ref(false)
+
 const touched = reactive({
   contractNumber: false,
   amountIRR: false,
@@ -72,6 +103,18 @@ function focusFirstInvalid() {
   }
 }
 
+function buildPayload(): InitialContractPayload {
+  return {
+    contractNumber: form.contractNumber.trim(),
+    amountIRR: form.amountIRR,
+    amountForeign: form.amountForeign,
+    currencyUnit: form.currencyUnit,
+    startDate: toIsoDate(form.startDate),
+    endDate: toIsoDate(form.endDate),
+    handoverDate: toIsoDate(form.handoverDate),
+  }
+}
+
 function handleSubmit() {
   attempted.value = true
 
@@ -80,32 +123,32 @@ function handleSubmit() {
     return
   }
 
-  emit('submit', {
-    contractNumber: form.contractNumber.trim(),
-    amountIRR: form.amountIRR,
-    amountForeign: form.amountForeign,
-    currencyUnit: form.currencyUnit,
-    startDate: toIsoDate(form.startDate),
-    endDate: toIsoDate(form.endDate),
-    handoverDate: toIsoDate(form.handoverDate),
-  })
+  emit('submit', buildPayload())
 }
 
 function reset() {
-  form.contractNumber = ''
-  form.amountIRR = null
-  form.amountForeign = null
-  form.currencyUnit = null
-  form.startDate = null
-  form.endDate = null
-  form.handoverDate = null
+  suppressDirty.value = true
+  Object.assign(form, toDraft())
   attempted.value = false
   Object.keys(touched).forEach((key) => {
     touched[key as keyof typeof touched] = false
   })
+  nextTick(() => {
+    suppressDirty.value = false
+  })
 }
 
 defineExpose({ reset })
+
+watch(form, () => {
+  if (ready.value && !suppressDirty.value) {
+    emit('draft', buildPayload())
+  }
+}, { deep: true })
+
+onMounted(() => {
+  ready.value = true
+})
 </script>
 
 <template>
@@ -140,14 +183,10 @@ defineExpose({ reset })
             :aria-describedby="errorFor('contractNumber') ? 'sisco-contract-number-error' : undefined"
             @blur="touched.contractNumber = true"
           >
-          <p
-            v-if="errorFor('contractNumber')"
-            id="sisco-contract-number-error"
-            role="alert"
-            class="mt-1.5 text-xs text-red-500 dark:text-red-400"
-          >
-            {{ errorFor('contractNumber') }}
-          </p>
+          <FormFieldError
+            error-id="sisco-contract-number-error"
+            :message="errorFor('contractNumber')"
+          />
         </div>
 
         <!-- مبلغ اولیه قرارداد -->
@@ -204,12 +243,21 @@ defineExpose({ reset })
         />
       </div>
 
-      <div class="mt-5 flex items-center justify-end">
+      <div class="mt-5 flex items-center justify-between">
         <button
           type="submit"
           class="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
         >
           ارسال
+        </button>
+
+        <button
+          v-if="showPrevious"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          @click="emit('previous')"
+        >
+          صفحه قبل
         </button>
       </div>
     </form>
