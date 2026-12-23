@@ -1,5 +1,5 @@
 <script setup lang="ts">
-type ReportSectionId = 'financial' | 'progress' | 'budget'
+type ReportSectionId = 'contract' | 'financial' | 'progress' | 'budget'
 
 /**
  * ناوبری بخش‌های گزارش (تب‌ها).
@@ -14,6 +14,7 @@ const emit = defineEmits<{
 }>()
 
 const sections: Array<{ id: ReportSectionId, label: string, icon: string }> = [
+  { id: 'contract', label: 'تعریف قرارداد', icon: 'lucide:file-signature' },
   { id: 'financial', label: 'گزارش مالی پروژه ها', icon: 'lucide:file-text' },
   { id: 'progress', label: 'گزارش پیشرفت پروژه ها', icon: 'lucide:trending-up' },
   { id: 'budget', label: 'گزارش بودجه', icon: 'lucide:wallet' },

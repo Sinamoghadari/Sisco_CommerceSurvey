@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
+import ContractDefinition from '~/components/Sisco_Projects/ContractDefinition.vue'
 import ReportConfirmationModal from '~/components/Sisco_Projects/ReportConfirmationModal.vue'
 import ReportSectionTabs from '~/components/Sisco_Projects/ReportSectionTabs.vue'
 import ReportUploadForm from '~/components/Sisco_Projects/ReportUploadForm.vue'
@@ -11,7 +12,7 @@ definePageMeta({
   title: 'گزارش‌های پروژه‌ها',
 })
 
-type ReportSectionId = 'financial' | 'progress' | 'budget'
+type ReportSectionId = 'contract' | 'financial' | 'progress' | 'budget'
 
 /**
  * این صفحه فقط سمت کلاینت است:
@@ -82,6 +83,9 @@ function dismissConfirmation() {
       </div>
 
       <div class="px-4 py-5 sm:px-6 sm:py-6">
+        <!-- بخش تعریف قرارداد -->
+        <ContractDefinition v-if="activeSection === 'contract'" />
+
         <!-- بخش ۱: گزارش مالی پروژه‌ها -->
         <ReportUploadForm
           v-if="activeSection === 'financial'"
