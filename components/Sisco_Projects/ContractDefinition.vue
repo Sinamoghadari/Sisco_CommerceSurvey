@@ -79,13 +79,16 @@ function previousStepOf(step: Step): Step | null {
   return index > 0 ? STEP_ORDER[index - 1] : null
 }
 
-/** زیربخش‌های قفل‌شده بر اساس ترتیب گردش کار */
+/**
+ * زیربخش‌های قفل‌شده بر اساس ترتیب گردش کار.
+ * زیربخشِ باز همیشه قابل دسترس است تا ویرایش همان مرحله دچار قطعی نشود.
+ */
 const disabledSteps = computed<Step[]>(() => {
   const result: Step[] = []
-  if (!completed.initial) {
-    result.push('addendum', 'replan')
+  if (activeSubTab.value !== 'addendum' && !completed.initial) {
+    result.push('addendum')
   }
-  else if (!completed.addendum) {
+  if (activeSubTab.value !== 'replan' && (!completed.initial || !completed.addendum)) {
     result.push('replan')
   }
   return result
