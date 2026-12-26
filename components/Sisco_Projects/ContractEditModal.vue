@@ -348,7 +348,7 @@ function onCancel() {
               aria-label="بستن فرم ویرایش"
               @click="onCancel"
             >
-              <Icon icon="lucide:x" class="h-5 w-5" aria-hidden="true" />
+              <Icon name="lucide:x" class="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
 

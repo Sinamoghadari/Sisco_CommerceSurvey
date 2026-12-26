@@ -314,7 +314,7 @@ function dismissError() {
         aria-label="بستن پیام"
         @click="dismissError"
       >
-        <Icon icon="lucide:x" class="h-4 w-4" aria-hidden="true" />
+        <Icon name="lucide:x" class="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
 

@@ -369,6 +369,7 @@ export function buildContractEntity(
 
   return {
     contractNumber: initial.contractNumber,
+    contractName: initial.contractName,
     initialAmountIRR: initial.amountIRR,
     foreignCurrency: initial.amountForeign,
     currencyUnit: initial.currencyUnit,

@@ -28,6 +28,7 @@ const rows = computed<SummaryRow[]>(() => {
     const item = props.initial
     const details: Array<{ label: string, value: string }> = [
       { label: 'شماره قرارداد', value: item.contractNumber || '-' },
+      { label: 'نام قرارداد', value: item.contractName || '-' },
       { label: 'مبلغ ریالی', value: item.amountIRR === null ? '-' : formatThousands(item.amountIRR) },
     ]
     if (item.amountForeign !== null) {
