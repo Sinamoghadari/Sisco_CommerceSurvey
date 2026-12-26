@@ -30,11 +30,17 @@ const props = withDefaults(
     showPrevious?: boolean
     /** پنهان کردن دکمه‌های اقدام (برای استفاده‌ی درون‌خطی در «مشاهده قراردادها») */
     hideActions?: boolean
+    /** پیشوند شناسه‌ها تا چند نمونه از فرم کنار هم قابل استفاده باشند */
+    idPrefix?: string
+    /** در ویرایش قرارداد، الحاقیه‌ها همیشه «دارد» هستند و این انتخاب پنهان می‌شود */
+    hideHasAddendum?: boolean
   }>(),
   {
     initial: null,
     showPrevious: false,
     hideActions: false,
+    idPrefix: 'sisco-addendum',
+    hideHasAddendum: false,
   },
 )
 
@@ -47,7 +53,7 @@ const emit = defineEmits<{
 function toDraft(): AddendumDraft {
   const saved = props.initial
   return {
-    hasAddendum: saved?.hasAddendum ?? '',
+    hasAddendum: saved?.hasAddendum ?? (props.hideHasAddendum ? 'دارد' : ''),
     addendumIndex: saved?.addendumIndex ?? null,
     addendumCode: saved?.addendumCode ?? '',
     addendumType: saved?.addendumType ?? '',
@@ -63,6 +69,17 @@ const form = reactive<AddendumDraft>(toDraft())
 const attempted = ref(false)
 const ready = ref(false)
 const suppressDirty = ref(false)
+
+/** شناسه‌های یکتای فرم بر اساس idPrefix */
+const ids = computed(() => ({
+  has: `${props.idPrefix}-has`,
+  index: `${props.idPrefix}-index`,
+  code: `${props.idPrefix}-code`,
+  type: (index: number) => `${props.idPrefix}-type-${index}`,
+  irr: `${props.idPrefix}-irr`,
+  currency: `${props.idPrefix}-currency`,
+  date: `${props.idPrefix}-date`,
+}))
 
 const touched = reactive<Record<string, boolean>>({
   hasAddendum: false,
@@ -133,13 +150,13 @@ function onAddendumNumberChange(value: number | null) {
 
 function focusFirstInvalid() {
   const order: Array<{ key: ErrorKey, id: string }> = [
-    { key: 'hasAddendum', id: 'sisco-addendum-has' },
-    { key: 'addendumIndex', id: 'sisco-addendum-index' },
-    { key: 'addendumCode', id: 'sisco-addendum-code' },
-    { key: 'addendumType', id: 'sisco-addendum-type-0' },
-    { key: 'newAmountIRR', id: 'sisco-addendum-irr' },
-    { key: 'currencyUnit', id: 'sisco-addendum-currency' },
-    { key: 'newContractDate', id: 'sisco-addendum-date' },
+    { key: 'hasAddendum', id: ids.value.has },
+    { key: 'addendumIndex', id: ids.value.index },
+    { key: 'addendumCode', id: ids.value.code },
+    { key: 'addendumType', id: ids.value.type(0) },
+    { key: 'newAmountIRR', id: ids.value.irr },
+    { key: 'currencyUnit', id: ids.value.currency },
+    { key: 'newContractDate', id: ids.value.date },
   ]
 
   const target = order.find(item => errors.value[item.key])
@@ -215,15 +232,15 @@ onMounted(() => {
     <form novalidate @submit.prevent="handleSubmit">
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <!-- آیا الحاقیه دارد؟ -->
-        <div>
+        <div v-if="!hideHasAddendum">
           <label
-            for="sisco-addendum-has"
+            :for="ids.has"
             class="mb-1.5 block text-sm font-bold text-slate-700 dark:text-slate-300"
           >
             آیا الحاقیه دارد ؟ <span class="text-red-500" aria-hidden="true">*</span>
           </label>
           <select
-            id="sisco-addendum-has"
+            :id="ids.has"
             v-model="form.hasAddendum"
             :class="[
               'w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-slate-700 shadow-sm transition-colors focus:outline-none focus:ring-2 dark:bg-slate-900 dark:text-slate-100',
@@ -232,7 +249,7 @@ onMounted(() => {
                 : 'border-slate-300 focus:border-slate-900 focus:ring-slate-900/10 dark:border-slate-700',
             ]"
             :aria-invalid="Boolean(errorFor('hasAddendum'))"
-            :aria-describedby="errorFor('hasAddendum') ? 'sisco-addendum-has-error' : undefined"
+            :aria-describedby="errorFor('hasAddendum') ? `${ids.has}-error` : undefined"
             @change="touched.hasAddendum = true"
           >
             <option value="" disabled>
@@ -243,7 +260,7 @@ onMounted(() => {
             </option>
           </select>
           <FormFieldError
-            error-id="sisco-addendum-has-error"
+            :error-id="`${ids.has}-error`"
             :message="errorFor('hasAddendum')"
           />
         </div>
@@ -251,13 +268,13 @@ onMounted(() => {
         <template v-if="hasAddendum">
           <!-- الحاقیه شماره -->
           <CompactNumberSelect
-            id="sisco-addendum-index"
+            :id="ids.index"
             label="الحاقیه شماره"
             required
             :model-value="form.addendumIndex"
             :options="ADDENDUM_NUMBERS"
             :error="errorFor('addendumIndex')"
-            error-id="sisco-addendum-index-error"
+            :error-id="`${ids.index}-error`"
             @update:model-value="onAddendumNumberChange"
             @blur="touched.addendumIndex = true"
           />
@@ -265,13 +282,13 @@ onMounted(() => {
           <!-- شماره الحاقیه -->
           <div>
             <label
-              for="sisco-addendum-code"
+              :for="ids.code"
               class="mb-1.5 block text-sm font-bold text-slate-700 dark:text-slate-300"
             >
               شماره الحاقیه <span class="text-red-500" aria-hidden="true">*</span>
             </label>
             <input
-              id="sisco-addendum-code"
+              :id="ids.code"
               v-model="form.addendumCode"
               type="text"
               autocomplete="off"
@@ -283,11 +300,11 @@ onMounted(() => {
                   : 'border-slate-300 focus:border-slate-900 focus:ring-slate-900/10 dark:border-slate-700',
               ]"
               :aria-invalid="Boolean(errorFor('addendumCode'))"
-              :aria-describedby="errorFor('addendumCode') ? 'sisco-addendum-code-error' : undefined"
+              :aria-describedby="errorFor('addendumCode') ? `${ids.code}-error` : undefined"
               @blur="touched.addendumCode = true"
             >
             <FormFieldError
-              error-id="sisco-addendum-code-error"
+              :error-id="`${ids.code}-error`"
               :message="errorFor('addendumCode')"
             />
           </div>
@@ -301,17 +318,17 @@ onMounted(() => {
               role="radiogroup"
               aria-label="نوع الحاقیه"
               :aria-invalid="Boolean(errorFor('addendumType'))"
-              :aria-describedby="errorFor('addendumType') ? 'sisco-addendum-type-error' : undefined"
+              :aria-describedby="errorFor('addendumType') ? `${ids.type(0)}-error` : undefined"
               class="flex flex-wrap gap-3"
             >
               <label
                 v-for="(type, index) in ADDENDUM_TYPES"
                 :key="type"
-                :for="`sisco-addendum-type-${index}`"
+                :for="ids.type(index)"
                 class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 <input
-                  :id="`sisco-addendum-type-${index}`"
+                  :id="ids.type(index)"
                   v-model="form.addendumType"
                   type="radio"
                   name="sisco-addendum-type"
@@ -323,7 +340,7 @@ onMounted(() => {
               </label>
             </div>
             <FormFieldError
-              error-id="sisco-addendum-type-error"
+              :error-id="`${ids.type(0)}-error`"
               :message="errorFor('addendumType')"
             />
           </div>
@@ -331,7 +348,7 @@ onMounted(() => {
           <!-- مبلغ جدید قرارداد (ریالی / ریالی-زمانی) -->
           <div v-if="needsAmount" class="sm:col-span-2">
             <CurrencyAmountFields
-              id-prefix="sisco-addendum"
+              :id-prefix="props.idPrefix"
               group-label="مبلغ جدید قرارداد"
               :irr="form.newAmountIRR"
               :foreign="form.newAmountForeign"
@@ -347,12 +364,12 @@ onMounted(() => {
           <!-- تاریخ جدید قرارداد (زمانی / ریالی-زمانی) -->
           <JalaliDateInput
             v-if="needsDate"
-            id="sisco-addendum-date"
+            :id="ids.date"
             :model-value="form.newContractDate"
             label="تاریخ جدید قرارداد"
             required
             :error="errorFor('newContractDate')"
-            error-id="sisco-addendum-date-error"
+            :error-id="`${ids.date}-error`"
             @update:model-value="form.newContractDate = $event"
             @blur="touched.newContractDate = true"
           />

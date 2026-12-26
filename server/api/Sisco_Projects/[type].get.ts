@@ -4,7 +4,7 @@ import { join } from 'node:path'
 /** خواندن رکوردهای ذخیره‌شده در فایل JSON مربوط به هر نوع */
 
 const DATA_DIR = join(process.cwd(), 'server', 'api', 'Sisco_Projects')
-const ALLOWED_TYPES = new Set(['initial_contract', 'addendum', 'replan'])
+const ALLOWED_TYPES = new Set(['initial_contract', 'addendum', 'replan', 'contract'])
 
 export default defineEventHandler((event) => {
   const type = getRouterParam(event, 'type')

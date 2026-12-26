@@ -1,6 +1,11 @@
 /**
  * انواع، مقادیر ثابت و دسترسی به ذخیره‌ساز /mock قراردادها.
- * داده‌ها به‌صورت آرایه در فایل‌های JSON مربوط به هر نوع نگهداری می‌شوند.
+ *
+ * معماری داده: موجودیت ریشه «قرارداد» است و الحاقیه‌ها و replanها
+ * به‌صورت آرایه‌ی تو در تو در همان شیء نگهداری می‌شوند
+ * (مقدار پیش‌فرض در تب «مشاهده قراردادها» قابل بازبینی است).
+ * تاریخ‌ها در JSON به‌صورت رشته‌ی شمسی «YYYY/MM/DD» ذخیره می‌شوند؛
+ * فرم‌ها همچنان با Date میلادی کار می‌کنند.
  */
 
 /** انواع رکورد قرارداد */
@@ -54,6 +59,56 @@ export interface ReplanPayload {
   replanDate: string | null
 }
 
+/**
+ * الحاقیه‌ی تو در تو داخل قرارداد.
+ * `details` مقادیر وابسته به نوع الحاقیه را نگه می‌دارد.
+ */
+export interface NestedAddendum {
+  addendumNumber: number
+  addendumCode: string
+  addendumType: AddendumType
+  details: {
+    newAmountIRR: number | null
+    newAmountForeign: number | null
+    currencyUnit: CurrencyUnit | null
+    /** تاریخ شمسی «YYYY/MM/DD» */
+    newContractDate: string | null
+  }
+}
+
+/** replan تو در تو داخل قرارداد */
+export interface NestedReplan {
+  isRelatedToAddendum: boolean
+  relatedAddendumNumber: number | null
+  /** تاریخ شمسی «YYYY/MM/DD» */
+  replanDate: string | null
+  details: {
+    hasReplan: 'بله'
+    relatedToAddendum: 'بله' | 'خیر'
+  }
+}
+
+/**
+ * موجودیت یکپارچه‌ی قرارداد که در فایل contract.json ذخیره می‌شود.
+ * هر قرارداد می‌تواند چند الحاقیه و چند replan داشته باشد.
+ */
+export interface ContractEntity {
+  contractNumber: string
+  initialAmountIRR: number | null
+  foreignCurrency: number | null
+  currencyUnit: CurrencyUnit | null
+  /** تاریخ شمسی «YYYY/MM/DD» */
+  startDate: string | null
+  /** تاریخ شمسی «YYYY/MM/DD» */
+  endDate: string | null
+  /** تاریخ شمسی «YYYY/MM/DD» */
+  siteHandoverDate: string | null
+  addenda: NestedAddendum[]
+  replans: NestedReplan[]
+  createdAt?: string
+  updatedAt?: string
+}
+
 /** رکورد ذخیره‌شده در فایل JSON (با فضاهایی که سرور اضافه می‌کند) */
 export type StoredRecord<T> = T & {
   /** شناسه‌ی کلاینت برای ردیابی ویرایش یک رکورد */
@@ -62,7 +117,7 @@ export type StoredRecord<T> = T & {
   submittedAt?: string
 }
 
-/** تبدیل تاریخ به رشته‌ی ISO بدون ساعت (برای نگهداری در JSON) */
+/** تبدیل تاریخ به رشته‌ی ISO بدون ساعت (برای نگهداری در state فرم‌ها) */
 export function toIsoDate(date: Date | null | undefined): string | null {
   if (!date) {
     return null
@@ -107,6 +162,260 @@ export function formatJalaliDate(value: string | Date | null | undefined): strin
   }
 }
 
+/** تبدیل ارقام لاتین به فارسی (برای نمایش تاریخ‌های شمسی ذخیره‌شده) */
+export function toPersianDigits(value: string | null | undefined): string {
+  return String(value ?? '').replace(/[0-9]/g, char => String.fromCharCode(0x06F0 + Number(char)))
+}
+
+/** نمایش تاریخ شمسی ذخیره‌شده («YYYY/MM/DD») با ارقام فارسی */
+export function formatJalaliText(value: string | null | undefined): string {
+  return value ? toPersianDigits(value) : '—'
+}
+
+/* ------------------------------------------------------------------ *
+ * تبدیل تقویم شمسی ↔ میلادی (الگوریتم jalaali-js)
+ * تاریخ‌ها در JSON شمسی ذخیره می‌شوند و فرم‌ها با Date میلادی کار می‌کنند.
+ * ------------------------------------------------------------------ */
+
+function div(a: number, b: number): number {
+  return ~~(a / b)
+}
+
+function mod(a: number, b: number): number {
+  return a - ~~(a / b) * b
+}
+
+const JALAALI_BREAKS = [
+  -61, 9, 38, 199, 426, 686, 756, 818, 1111, 1181, 1210,
+  1635, 2060, 2097, 2192, 2262, 2324, 2394, 2456, 3178,
+]
+
+interface JalCalResult {
+  leap: number
+  gy: number
+  march: number
+}
+
+function jalCal(jy: number): JalCalResult {
+  const bl = JALAALI_BREAKS.length
+  const gy = jy + 621
+  let leapJ = -14
+  let jp = JALAALI_BREAKS[0]
+  let jump = 0
+  let jm = 0
+
+  if (jy < jp || jy >= JALAALI_BREAKS[bl - 1]) {
+    throw new Error(`Invalid Jalaali year ${jy}`)
+  }
+
+  for (let i = 1; i < bl; i += 1) {
+    jm = JALAALI_BREAKS[i]
+    jump = jm - jp
+    if (jy < jm) {
+      break
+    }
+    leapJ = leapJ + div(jump, 33) * 8 + div(mod(jump, 33), 4)
+    jp = jm
+  }
+
+  let n = jy - jp
+  leapJ = leapJ + div(n, 33) * 8 + div(mod(n, 33) + 3, 4)
+  if (mod(jump, 33) === 4 && jump - n === 4) {
+    leapJ += 1
+  }
+
+  const leapG = div(gy, 4) - div((div(gy, 100) + 1) * 3, 4) - 150
+  const march = 20 + leapJ - leapG
+
+  if (jump - n < 6) {
+    n = n - jump + div(jump + 4, 33) * 33
+  }
+
+  let leap = mod(mod(n + 1, 33) - 1, 4)
+  if (leap === -1) {
+    leap = 4
+  }
+
+  return { leap, gy, march }
+}
+
+function gregorianToJdn(gy: number, gm: number, gd: number): number {
+  let d = div((gy + div(gm - 8, 6) + 100100) * 1461, 4)
+    + div(153 * mod(gm + 9, 12) + 2, 5)
+    + gd - 34840408
+  d = d - div(div(gy + 100100 + div(gm - 8, 6), 100) * 3, 4) + 752
+  return d
+}
+
+function jdnToGregorian(jdn: number): { gy: number, gm: number, gd: number } {
+  let j = 4 * jdn + 139361631
+  j = j + div(div(4 * jdn + 183187720, 146097) * 3, 4) * 4 - 3908
+  const i = div(mod(j, 1461), 4) * 5 + 308
+  const gd = div(mod(i, 153), 5) + 1
+  const gm = mod(div(i, 153), 12) + 1
+  const gy = div(j, 1461) - 100100 + div(8 - gm, 6)
+  return { gy, gm, gd }
+}
+
+function jalaliToJdn(jy: number, jm: number, jd: number): number {
+  const r = jalCal(jy)
+  return gregorianToJdn(r.gy, 3, r.march) + (jm - 1) * 31 - div(jm, 7) * (jm - 7) + jd - 1
+}
+
+/** تبدیل تاریخ میلادی (ISO یا Date) به رشته‌ی شمسی «YYYY/MM/DD» با ارقام لاتین */
+export function isoToJalali(value: string | Date | null | undefined): string | null {
+  if (!value) {
+    return null
+  }
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return null
+  }
+  try {
+    const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      numberingSystem: 'latn',
+    }).formatToParts(date)
+    const part = (type: string) => parts.find(item => item.type === type)?.value ?? ''
+    return `${part('year')}/${part('month')}/${part('day')}`
+  }
+  catch {
+    return null
+  }
+}
+
+/** تبدیل رشته‌ی شمسی «YYYY/MM/DD» به رشته‌ی میلادی «YYYY-MM-DD» */
+export function jalaliToIso(value: string | null | undefined): string | null {
+  if (!value) {
+    return null
+  }
+  const match = /^\s*(\d{4})\/(\d{1,2})\/(\d{1,2})\s*$/.exec(String(value))
+  if (!match) {
+    return null
+  }
+
+  const jy = Number(match[1])
+  const jm = Number(match[2])
+  const jd = Number(match[3])
+
+  if (jm < 1 || jm > 12 || jd < 1 || jd > 31) {
+    return null
+  }
+
+  try {
+    const { gy, gm, gd } = jdnToGregorian(jalaliToJdn(jy, jm, jd))
+    if (!gy || !gm || !gd) {
+      return null
+    }
+    return `${String(gy).padStart(4, '0')}-${String(gm).padStart(2, '0')}-${String(gd).padStart(2, '0')}`
+  }
+  catch {
+    return null
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * نگاشت بین موجودیت تو در تو و پیش‌نویس فرم‌ها
+ * ------------------------------------------------------------------ */
+
+/** تبدیل پیش‌نویس الحاقیه به آیتم تو در تو */
+export function addendumPayloadToNested(payload: AddendumPayload): NestedAddendum {
+  return {
+    addendumNumber: payload.addendumIndex ?? 1,
+    addendumCode: payload.addendumCode,
+    addendumType: payload.addendumType ?? 'ریالی',
+    details: {
+      newAmountIRR: payload.newAmountIRR,
+      newAmountForeign: payload.newAmountForeign,
+      currencyUnit: payload.currencyUnit,
+      newContractDate: isoToJalali(payload.newContractDate),
+    },
+  }
+}
+
+/** تبدیل پیش‌نویس replan به آیتم تو در تو */
+export function replanPayloadToNested(payload: ReplanPayload): NestedReplan {
+  const isRelated = payload.relatedToAddendum === 'بله'
+  return {
+    isRelatedToAddendum: isRelated,
+    relatedAddendumNumber: isRelated ? payload.relatedAddendumNumber : null,
+    replanDate: isoToJalali(payload.replanDate),
+    details: {
+      hasReplan: 'بله',
+      relatedToAddendum: payload.relatedToAddendum ?? 'خیر',
+    },
+  }
+}
+
+/** ساخت موجودیت یکپارچه‌ی قرارداد از داده‌ی سه مرحله‌ی «تعریف قرارداد» */
+export function buildContractEntity(
+  initial: InitialContractPayload,
+  addendum: AddendumPayload | null,
+  replan: ReplanPayload | null,
+): ContractEntity {
+  const addenda: NestedAddendum[] = []
+  if (addendum && addendum.hasAddendum === 'دارد') {
+    addenda.push(addendumPayloadToNested(addendum))
+  }
+
+  const replans: NestedReplan[] = []
+  if (replan && replan.hasReplan === 'بله') {
+    replans.push(replanPayloadToNested(replan))
+  }
+
+  return {
+    contractNumber: initial.contractNumber,
+    initialAmountIRR: initial.amountIRR,
+    foreignCurrency: initial.amountForeign,
+    currencyUnit: initial.currencyUnit,
+    startDate: isoToJalali(initial.startDate),
+    endDate: isoToJalali(initial.endDate),
+    siteHandoverDate: isoToJalali(initial.handoverDate),
+    addenda,
+    replans,
+  }
+}
+
+/** تبدیل موجودیت قرارداد به پیش‌نویس «قرارداد اولیه» (برای بازپرکردن فرم) */
+export function contractToInitialPayload(contract: ContractEntity): InitialContractPayload {
+  return {
+    contractNumber: contract.contractNumber,
+    amountIRR: contract.initialAmountIRR,
+    amountForeign: contract.foreignCurrency,
+    currencyUnit: contract.currencyUnit,
+    startDate: jalaliToIso(contract.startDate),
+    endDate: jalaliToIso(contract.endDate),
+    handoverDate: jalaliToIso(contract.siteHandoverDate),
+  }
+}
+
+/** تبدیل آیتم الحاقیه‌ی تو در تو به پیش‌نویس فرم الحاقیه */
+export function contractToAddendumPayload(addendum: NestedAddendum): AddendumPayload {
+  return {
+    hasAddendum: 'دارد',
+    addendumIndex: addendum.addendumNumber,
+    addendumCode: addendum.addendumCode,
+    addendumType: addendum.addendumType,
+    newAmountIRR: addendum.details.newAmountIRR,
+    newAmountForeign: addendum.details.newAmountForeign,
+    currencyUnit: addendum.details.currencyUnit,
+    newContractDate: jalaliToIso(addendum.details.newContractDate),
+  }
+}
+
+/** تبدیل آیتم replan تو در تو به پیش‌نویس فرم replan */
+export function contractToReplanPayload(replan: NestedReplan): ReplanPayload {
+  const isRelated = replan.isRelatedToAddendum
+  return {
+    hasReplan: 'بله',
+    relatedToAddendum: isRelated ? 'بله' : 'خیر',
+    relatedAddendumNumber: isRelated ? replan.relatedAddendumNumber : null,
+    replanDate: jalaliToIso(replan.replanDate),
+  }
+}
+
 /** ذخیره‌ساز /mock قراردادها */
 export function useContractStore() {
   /** افزودن رکورد به فایل JSON مربوطه */
@@ -124,20 +433,29 @@ export function useContractStore() {
   }
 
   /**
-   * ثبت نهایی: داده‌ی کامل سه بخش به‌صورت مجزا در فایل‌های JSON مربوطه ذخیره می‌شود.
-   * از همان مکانیزم mock موجود (بدون ایجاد بک‌اند جدید) استفاده می‌کند.
+   * ثبت قرارداد (تو در تو) در contract.json.
+   * اگر قراردادی با همان contractNumber وجود داشته باشد، به‌روزرسانی می‌شود.
    */
-  async function saveCombined(payload: {
-    initial_contract: InitialContractPayload | null
-    addendum: AddendumPayload | null
-    replan: ReplanPayload | null
-  }) {
-    await Promise.all([
-      save('initial_contract', payload.initial_contract),
-      save('addendum', payload.addendum),
-      save('replan', payload.replan),
-    ])
+  async function saveContract(contract: ContractEntity) {
+    return await $fetch<{ ok: boolean, contractNumber: string }>(
+      '/api/Sisco_Projects/contract',
+      { method: 'POST', body: contract },
+    )
   }
 
-  return { save, list, saveCombined }
+  /** خواندن فهرست قراردادهای تو در تو */
+  async function listContracts(): Promise<ContractEntity[]> {
+    const data = await $fetch<ContractEntity[] | null>('/api/Sisco_Projects/contract')
+    return Array.isArray(data) ? data : []
+  }
+
+  /** حذف یک قرارداد (به‌همراه الحاقیه‌ها و replanهای تو در تو) */
+  async function deleteContract(contractNumber: string) {
+    return await $fetch<{ ok: boolean, deleted: boolean }>(
+      '/api/Sisco_Projects/contract',
+      { method: 'DELETE', body: { contractNumber } },
+    )
+  }
+
+  return { save, list, saveContract, listContracts, deleteContract }
 }

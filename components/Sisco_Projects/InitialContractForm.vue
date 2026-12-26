@@ -29,11 +29,14 @@ const props = withDefaults(
     showPrevious?: boolean
     /** پنهان کردن دکمه‌های اقدام (برای استفاده‌ی درون‌خطی در «مشاهده قراردادها») */
     hideActions?: boolean
+    /** پیشوند شناسه‌ها تا چند نمونه از فرم کنار هم قابل استفاده باشند */
+    idPrefix?: string
   }>(),
   {
     initial: null,
     showPrevious: false,
     hideActions: false,
+    idPrefix: 'sisco-contract',
   },
 )
 
@@ -61,6 +64,16 @@ const form = reactive<InitialContractDraft>(toDraft())
 const attempted = ref(false)
 const ready = ref(false)
 const suppressDirty = ref(false)
+
+/** شناسه‌های یکتای فرم بر اساس idPrefix */
+const ids = computed(() => ({
+  number: `${props.idPrefix}-number`,
+  irr: `${props.idPrefix}-irr`,
+  currency: `${props.idPrefix}-currency`,
+  start: `${props.idPrefix}-start`,
+  end: `${props.idPrefix}-end`,
+  handover: `${props.idPrefix}-handover`,
+}))
 
 const touched = reactive({
   contractNumber: false,
@@ -93,12 +106,12 @@ function errorFor(key: ErrorKey): string {
 
 function focusFirstInvalid() {
   const order: Array<{ key: ErrorKey, id: string }> = [
-    { key: 'contractNumber', id: 'sisco-contract-number' },
-    { key: 'amountIRR', id: 'sisco-contract-irr' },
-    { key: 'currencyUnit', id: 'sisco-contract-currency' },
-    { key: 'startDate', id: 'sisco-contract-start' },
-    { key: 'endDate', id: 'sisco-contract-end' },
-    { key: 'handoverDate', id: 'sisco-contract-handover' },
+    { key: 'contractNumber', id: ids.value.number },
+    { key: 'amountIRR', id: ids.value.irr },
+    { key: 'currencyUnit', id: ids.value.currency },
+    { key: 'startDate', id: ids.value.start },
+    { key: 'endDate', id: ids.value.end },
+    { key: 'handoverDate', id: ids.value.handover },
   ]
 
   const target = order.find(item => errors.value[item.key])
@@ -175,13 +188,13 @@ onMounted(() => {
         <!-- شماره قرارداد -->
         <div>
           <label
-            for="sisco-contract-number"
+            :for="ids.number"
             class="mb-1.5 block text-sm font-bold text-slate-700 dark:text-slate-300"
           >
             شماره قرارداد <span class="text-red-500" aria-hidden="true">*</span>
           </label>
           <input
-            id="sisco-contract-number"
+            :id="ids.number"
             v-model="form.contractNumber"
             type="text"
             autocomplete="off"
@@ -193,11 +206,11 @@ onMounted(() => {
                 : 'border-slate-300 focus:border-slate-900 focus:ring-slate-900/10 dark:border-slate-700',
             ]"
             :aria-invalid="Boolean(errorFor('contractNumber'))"
-            :aria-describedby="errorFor('contractNumber') ? 'sisco-contract-number-error' : undefined"
+            :aria-describedby="errorFor('contractNumber') ? `${ids.number}-error` : undefined"
             @blur="touched.contractNumber = true"
           >
           <FormFieldError
-            error-id="sisco-contract-number-error"
+            :error-id="`${ids.number}-error`"
             :message="errorFor('contractNumber')"
           />
         </div>
@@ -205,7 +218,7 @@ onMounted(() => {
         <!-- مبلغ اولیه قرارداد -->
         <div class="sm:col-span-2">
           <CurrencyAmountFields
-            id-prefix="sisco-contract"
+            :id-prefix="props.idPrefix"
             group-label="مبلغ اولیه قرارداد"
             :irr="form.amountIRR"
             :foreign="form.amountForeign"
@@ -220,37 +233,37 @@ onMounted(() => {
 
         <!-- تاریخ شروع قرارداد -->
         <JalaliDateInput
-          id="sisco-contract-start"
+          :id="ids.start"
           :model-value="form.startDate"
           label="تاریخ شروع قرارداد"
           required
           :error="errorFor('startDate')"
-          error-id="sisco-contract-start-error"
+          :error-id="`${ids.start}-error`"
           @update:model-value="form.startDate = $event"
           @blur="touched.startDate = true"
         />
 
         <!-- تاریخ پایان قرارداد -->
         <JalaliDateInput
-          id="sisco-contract-end"
+          :id="ids.end"
           :model-value="form.endDate"
           label="تاریخ پایان قرارداد"
           required
           :error="errorFor('endDate')"
-          error-id="sisco-contract-end-error"
+          :error-id="`${ids.end}-error`"
           @update:model-value="form.endDate = $event"
           @blur="touched.endDate = true"
         />
 
         <!-- تاریخ تحویل زمین -->
         <JalaliDateInput
-          id="sisco-contract-handover"
+          :id="ids.handover"
           :model-value="form.handoverDate"
           label="تاریخ تحویل زمین"
           required
           placeholder="۱۴۰۵/۰۱/۰۱"
           :error="errorFor('handoverDate')"
-          error-id="sisco-contract-handover-error"
+          :error-id="`${ids.handover}-error`"
           @update:model-value="form.handoverDate = $event"
           @blur="touched.handoverDate = true"
         />

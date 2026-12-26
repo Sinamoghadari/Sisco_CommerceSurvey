@@ -9,6 +9,7 @@ import InitialContractForm from '~/components/Sisco_Projects/InitialContractForm
 import ReplanForm from '~/components/Sisco_Projects/ReplanForm.vue'
 import { PRIMARY_BUTTON } from '~/composables/Sisco_Projects/useButtonStyles'
 import {
+  buildContractEntity,
   useContractStore,
   type AddendumPayload,
   type InitialContractPayload,
@@ -158,11 +159,14 @@ async function onFinalConfirm() {
   savingFinal.value = true
 
   try {
-    await store.saveCombined({
-      initial_contract: submitted.initial,
-      addendum: submitted.addendum,
-      replan: submitted.replan,
-    })
+    if (!submitted.initial) {
+      throw new Error('اطلاعات قرارداد اولیه ناقص است.')
+    }
+
+    // ذخیره‌ی یکپارچه‌ی قرارداد با الحاقیه‌ها و replanهای تو در تو
+    await store.saveContract(
+      buildContractEntity(submitted.initial, submitted.addendum, submitted.replan),
+    )
 
     finalSaved.value = true
     isFinalConfirmOpen.value = false

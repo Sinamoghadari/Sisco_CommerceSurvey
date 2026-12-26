@@ -45,3 +45,33 @@ export const SECONDARY_BUTTON = [
   'disabled:cursor-not-allowed disabled:opacity-50',
   'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800',
 ].join(' ')
+
+/** دکمه‌ی اصلی فشرده — بنفش (برای ستون «عملیات» جدول) */
+export const PRIMARY_BUTTON_SM = [
+  'inline-flex items-center justify-center gap-1.5 rounded-md',
+  'bg-primary-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm',
+  'transition-colors hover:bg-primary-700',
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40',
+  'disabled:cursor-not-allowed disabled:opacity-50',
+  'dark:bg-primary-500 dark:hover:bg-primary-400',
+].join(' ')
+
+/** دکمه‌ی حذف فشرده — قرمز (برای ستون «عملیات» جدول) */
+export const NO_BUTTON_SM = [
+  'inline-flex items-center justify-center gap-1.5 rounded-md',
+  'bg-red-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm',
+  'transition-colors hover:bg-red-700',
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40',
+  'disabled:cursor-not-allowed disabled:opacity-50',
+  'dark:bg-red-500 dark:hover:bg-red-400',
+].join(' ')
+
+/** دکمه‌ی ثانویه‌ی فشرده — خنثی (مثلاً «افزودن الحاقیه») */
+export const SECONDARY_BUTTON_SM = [
+  'inline-flex items-center justify-center gap-1.5 rounded-md',
+  'border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm',
+  'transition-colors hover:bg-slate-100',
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/30',
+  'disabled:cursor-not-allowed disabled:opacity-50',
+  'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800',
+].join(' ')
