@@ -13,7 +13,11 @@ pages/wizard.vue
 pages/wizard
 public
 Requirements
-server/api
+server/api/*
+!server/api/Sisco_Projects/
+server/api/Sisco_Projects/*
+!server/api/Sisco_Projects/contract.post.ts
+!server/api/Sisco_Projects/contract.delete.ts
 server/utils
 Ergonomy.Core
 Ergonomy.Service
