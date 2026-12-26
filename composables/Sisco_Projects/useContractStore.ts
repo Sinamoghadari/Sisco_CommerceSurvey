@@ -433,13 +433,53 @@ export function useContractStore() {
   }
 
   /**
+   * اعتبارسنجی و نرمال‌سازی ساختار نهایی قرارداد پیش از ارسال به سرور
+   * (حذف مقادیر undefined و اطمینان از وجود فیلدهای الزامی و آرایه‌های تو در تو).
+   */
+  function normalizeContractPayload(contract: ContractEntity): ContractEntity {
+    const contractNumber = typeof contract.contractNumber === 'string'
+      ? contract.contractNumber.trim()
+      : ''
+
+    if (!contractNumber) {
+      throw new Error('شماره قرارداد برای ثبت نهایی الزامی است.')
+    }
+
+    const payload: ContractEntity = {
+      contractNumber,
+      initialAmountIRR: typeof contract.initialAmountIRR === 'number' && Number.isFinite(contract.initialAmountIRR)
+        ? contract.initialAmountIRR
+        : 0,
+      foreignCurrency: typeof contract.foreignCurrency === 'number' && Number.isFinite(contract.foreignCurrency)
+        ? contract.foreignCurrency
+        : null,
+      currencyUnit: contract.currencyUnit ?? null,
+      startDate: contract.startDate ?? '',
+      endDate: contract.endDate ?? '',
+      siteHandoverDate: contract.siteHandoverDate ?? '',
+      addenda: Array.isArray(contract.addenda) ? contract.addenda : [],
+      replans: Array.isArray(contract.replans) ? contract.replans : [],
+    }
+
+    if (typeof contract.createdAt === 'string' && contract.createdAt) {
+      payload.createdAt = contract.createdAt
+    }
+    if (typeof contract.updatedAt === 'string' && contract.updatedAt) {
+      payload.updatedAt = contract.updatedAt
+    }
+
+    return payload
+  }
+
+  /**
    * ثبت قرارداد (تو در تو) در contract.json.
    * اگر قراردادی با همان contractNumber وجود داشته باشد، به‌روزرسانی می‌شود.
    */
   async function saveContract(contract: ContractEntity) {
+    const body = normalizeContractPayload(contract)
     return await $fetch<{ ok: boolean, contractNumber: string }>(
       '/api/Sisco_Projects/contract',
-      { method: 'POST', body: contract },
+      { method: 'POST', body },
     )
   }
 

@@ -10,7 +10,11 @@ export default defineEventHandler((event) => {
   const type = getRouterParam(event, 'type')
 
   if (!type || !ALLOWED_TYPES.has(type)) {
-    throw createError({ statusCode: 400, statusMessage: 'نوع درخواست نامعتبر است' })
+    throw createError({
+      statusCode: 400,
+      statusMessage: 'Bad Request',
+      message: 'نوع درخواست نامعتبر است.',
+    })
   }
 
   const file = join(DATA_DIR, `${type}.json`)

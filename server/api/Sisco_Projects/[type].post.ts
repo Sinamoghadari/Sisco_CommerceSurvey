@@ -14,12 +14,20 @@ export default defineEventHandler(async (event) => {
   const type = getRouterParam(event, 'type')
 
   if (!type || !ALLOWED_TYPES.has(type)) {
-    throw createError({ statusCode: 400, statusMessage: 'نوع درخواست نامعتبر است' })
+    throw createError({
+      statusCode: 400,
+      statusMessage: 'Bad Request',
+      message: 'نوع درخواست نامعتبر است.',
+    })
   }
 
   const body = await readBody(event)
   if (!body || typeof body !== 'object') {
-    throw createError({ statusCode: 400, statusMessage: 'بدنه درخواست نامعتبر است' })
+    throw createError({
+      statusCode: 400,
+      statusMessage: 'Bad Request',
+      message: 'بدنه درخواست نامعتبر است.',
+    })
   }
 
   mkdirSync(DATA_DIR, { recursive: true })
