@@ -56,7 +56,7 @@ export default defineNuxtConfig({
     '@fontsource-variable/fira-code/index.css',
     '@fontsource-variable/inter/index.css',
     '@fontsource-variable/karla/index.css',
-    'vazirmatn/misc/Farsi-Digits/Vazirmatn-FD-font-face.css',
+    '~/assets/css/vazirmatn-fd.css',
   ],
 
   app: {
