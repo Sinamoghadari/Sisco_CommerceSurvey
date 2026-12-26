@@ -50,6 +50,7 @@ function toDraft(): InitialContractDraft {
   const saved = props.initial
   return {
     contractNumber: saved?.contractNumber ?? '',
+    contractName: saved?.contractName ?? '',
     amountIRR: saved?.amountIRR ?? null,
     amountForeign: saved?.amountForeign ?? null,
     currencyUnit: saved?.currencyUnit ?? null,
@@ -68,6 +69,7 @@ const suppressDirty = ref(false)
 /** شناسه‌های یکتای فرم بر اساس idPrefix */
 const ids = computed(() => ({
   number: `${props.idPrefix}-number`,
+  name: `${props.idPrefix}-name`,
   irr: `${props.idPrefix}-irr`,
   currency: `${props.idPrefix}-currency`,
   start: `${props.idPrefix}-start`,
@@ -77,6 +79,7 @@ const ids = computed(() => ({
 
 const touched = reactive({
   contractNumber: false,
+  contractName: false,
   amountIRR: false,
   currencyUnit: false,
   startDate: false,
@@ -86,6 +89,7 @@ const touched = reactive({
 
 const errors = computed(() => ({
   contractNumber: form.contractNumber.trim() ? '' : 'شماره قرارداد الزامی است.',
+  contractName: form.contractName.trim() ? '' : 'نام قرارداد الزامی است.',
   amountIRR: form.amountIRR === null ? 'مبلغ ریالی الزامی است.' : '',
   currencyUnit: (form.amountForeign ?? 0) > 0 && !form.currencyUnit
     ? 'انتخاب واحد ارز الزامی است.'
@@ -107,6 +111,7 @@ function errorFor(key: ErrorKey): string {
 function focusFirstInvalid() {
   const order: Array<{ key: ErrorKey, id: string }> = [
     { key: 'contractNumber', id: ids.value.number },
+    { key: 'contractName', id: ids.value.name },
     { key: 'amountIRR', id: ids.value.irr },
     { key: 'currencyUnit', id: ids.value.currency },
     { key: 'startDate', id: ids.value.start },
@@ -123,6 +128,7 @@ function focusFirstInvalid() {
 function buildPayload(): InitialContractPayload {
   return {
     contractNumber: form.contractNumber.trim(),
+    contractName: form.contractName.trim(),
     amountIRR: form.amountIRR,
     amountForeign: form.amountForeign,
     currencyUnit: form.currencyUnit,
@@ -212,6 +218,36 @@ onMounted(() => {
           <FormFieldError
             :error-id="`${ids.number}-error`"
             :message="errorFor('contractNumber')"
+          />
+        </div>
+
+        <!-- نام قرارداد -->
+        <div>
+          <label
+            :for="ids.name"
+            class="mb-1.5 block text-sm font-bold text-slate-700 dark:text-slate-300"
+          >
+            نام قرارداد <span class="text-red-500" aria-hidden="true">*</span>
+          </label>
+          <input
+            :id="ids.name"
+            v-model="form.contractName"
+            type="text"
+            autocomplete="off"
+            placeholder="نام قرارداد"
+            :class="[
+              'w-full rounded-lg border bg-white px-4 py-2.5 text-sm text-slate-700 shadow-sm transition-colors placeholder:text-slate-400 focus:outline-none focus:ring-2 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500',
+              errorFor('contractName')
+                ? 'border-red-400 focus:border-red-500 focus:ring-red-500/30 dark:border-red-500/70'
+                : 'border-slate-300 focus:border-slate-900 focus:ring-slate-900/10 dark:border-slate-700',
+            ]"
+            :aria-invalid="Boolean(errorFor('contractName'))"
+            :aria-describedby="errorFor('contractName') ? `${ids.name}-error` : undefined"
+            @blur="touched.contractName = true"
+          >
+          <FormFieldError
+            :error-id="`${ids.name}-error`"
+            :message="errorFor('contractName')"
           />
         </div>
 

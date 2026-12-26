@@ -185,11 +185,11 @@ async function onFinalConfirm() {
   }
   catch (err: unknown) {
     const fetchErr = err as { statusCode?: number, statusMessage?: string, data?: unknown, message?: string }
-    console.error('[Sisco_Projects] Final contract submission failed:', {
+    const msg = fetchErr?.message ?? String(err)
+    console.error(`[Sisco_Projects] Final contract submission failed: ${msg}`, {
       statusCode: fetchErr?.statusCode,
       statusMessage: fetchErr?.statusMessage,
       data: fetchErr?.data,
-      message: fetchErr?.message ?? String(err),
       error: err,
     })
     errorMessage.value = 'ثبت نهایی با خطا روبرو شد. داده‌ها حفظ شده‌اند؛ لطفاً دوباره تلاش کنید.'

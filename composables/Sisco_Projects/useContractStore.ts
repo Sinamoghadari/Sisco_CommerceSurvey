@@ -31,6 +31,7 @@ export const YES_NO_OPTIONS = ['بله', 'خیر'] as const
 /** پیش‌نویس «قرارداد اولیه» که فقط در حافظه‌ی کلاینت نگهداری می‌شود */
 export interface InitialContractPayload {
   contractNumber: string
+  contractName: string
   amountIRR: number | null
   amountForeign: number | null
   currencyUnit: CurrencyUnit | null
@@ -94,6 +95,7 @@ export interface NestedReplan {
  */
 export interface ContractEntity {
   contractNumber: string
+  contractName: string
   initialAmountIRR: number | null
   foreignCurrency: number | null
   currencyUnit: CurrencyUnit | null
@@ -382,6 +384,7 @@ export function buildContractEntity(
 export function contractToInitialPayload(contract: ContractEntity): InitialContractPayload {
   return {
     contractNumber: contract.contractNumber,
+    contractName: contract.contractName ?? '',
     amountIRR: contract.initialAmountIRR,
     amountForeign: contract.foreignCurrency,
     currencyUnit: contract.currencyUnit,
@@ -445,8 +448,17 @@ export function useContractStore() {
       throw new Error('شماره قرارداد برای ثبت نهایی الزامی است.')
     }
 
+    const contractName = typeof contract.contractName === 'string'
+      ? contract.contractName.trim()
+      : ''
+
+    if (!contractName) {
+      throw new Error('نام قرارداد برای ثبت نهایی الزامی است.')
+    }
+
     const payload: ContractEntity = {
       contractNumber,
+      contractName,
       initialAmountIRR: typeof contract.initialAmountIRR === 'number' && Number.isFinite(contract.initialAmountIRR)
         ? contract.initialAmountIRR
         : 0,
