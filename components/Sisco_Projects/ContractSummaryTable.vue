@@ -98,7 +98,7 @@ const rows = computed<SummaryRow[]>(() => {
 <template>
   <section aria-labelledby="sisco-contract-summary-title" class="mt-6">
     <div class="mb-3 flex items-center gap-2">
-      <Icon icon="lucide:clipboard-list" class="h-4 w-4 text-slate-500" aria-hidden="true" />
+      <Icon name="lucide:clipboard-list" class="h-4 w-4 text-slate-500" aria-hidden="true" />
       <h3 id="sisco-contract-summary-title" class="text-sm font-bold text-slate-800 dark:text-slate-100 sm:text-base">
         خلاصه اطلاعات ثبت‌شده
       </h3>

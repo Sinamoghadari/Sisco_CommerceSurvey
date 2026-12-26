@@ -65,7 +65,7 @@ function dismissConfirmation() {
       <span
         class="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
       >
-        <Icon icon="lucide:clipboard-list" class="h-5 w-5" aria-hidden="true" />
+        <Icon name="lucide:clipboard-list" class="h-5 w-5" aria-hidden="true" />
       </span>
       <div>
         <h1 class="text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">
@@ -135,7 +135,7 @@ function dismissConfirmation() {
       class="mt-4 flex items-start justify-between gap-3 rounded-lg border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
     >
       <span class="flex items-start gap-2">
-        <Icon icon="lucide:check" class="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+        <Icon name="lucide:check" class="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
         <span>{{ confirmationMessage }}</span>
       </span>
       <button
@@ -144,7 +144,7 @@ function dismissConfirmation() {
         aria-label="بستن پیام"
         @click="dismissConfirmation"
       >
-        <Icon icon="lucide:x" class="h-4 w-4" aria-hidden="true" />
+        <Icon name="lucide:x" class="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
 

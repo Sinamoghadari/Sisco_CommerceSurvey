@@ -184,7 +184,7 @@ function onDeleteCancel() {
       <span
         class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
       >
-        <Icon icon="lucide:eye" class="h-4 w-4" aria-hidden="true" />
+        <Icon name="lucide:eye" class="h-4 w-4" aria-hidden="true" />
       </span>
       <h2 id="sisco-viewer-title" class="text-base font-bold text-slate-900 dark:text-white sm:text-lg">
         مشاهده قراردادها
@@ -200,7 +200,7 @@ function onDeleteCancel() {
       v-if="loading"
       class="flex items-center justify-center gap-2 rounded-lg border border-slate-200 py-10 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
     >
-      <Icon icon="lucide:loader-2" class="h-4 w-4 animate-spin" aria-hidden="true" />
+      <Icon name="lucide:loader-2" class="h-4 w-4 animate-spin" aria-hidden="true" />
       در حال دریافت اطلاعات...
     </div>
 
@@ -218,7 +218,7 @@ function onDeleteCancel() {
       v-else-if="contracts.length === 0"
       class="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 px-4 py-12 text-center dark:border-slate-700"
     >
-      <Icon icon="lucide:inbox" class="h-8 w-8 text-slate-300 dark:text-slate-600" aria-hidden="true" />
+      <Icon name="lucide:inbox" class="h-8 w-8 text-slate-300 dark:text-slate-600" aria-hidden="true" />
       <p class="text-sm font-medium text-slate-600 dark:text-slate-300">
         هیچ قراردادی ثبت نشده است.
       </p>
@@ -277,7 +277,7 @@ function onDeleteCancel() {
                   @click="toggleExpand(contract.contractNumber)"
                 >
                   <Icon
-                    icon="lucide:chevron-down"
+                    name="lucide:chevron-down"
                     class="h-4 w-4 transition-transform"
                     :class="isExpanded(contract.contractNumber) ? 'rotate-180' : ''"
                     aria-hidden="true"
@@ -315,7 +315,7 @@ function onDeleteCancel() {
                     :class="PRIMARY_BUTTON_SM"
                     @click="openEdit(contract)"
                   >
-                    <Icon icon="lucide:edit-2" class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Icon name="lucide:edit-2" class="h-3.5 w-3.5" aria-hidden="true" />
                     ویرایش
                   </button>
                   <button
@@ -323,7 +323,7 @@ function onDeleteCancel() {
                     :class="NO_BUTTON_SM"
                     @click="requestDelete(contract)"
                   >
-                    <Icon icon="lucide:trash-2" class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Icon name="lucide:trash-2" class="h-3.5 w-3.5" aria-hidden="true" />
                     حذف
                   </button>
                 </div>

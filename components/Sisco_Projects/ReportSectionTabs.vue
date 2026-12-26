@@ -80,7 +80,7 @@ function onKeydown(event: KeyboardEvent, index: number) {
         @click="select(section.id)"
         @keydown="onKeydown($event, index)"
       >
-        <Icon :icon="section.icon" class="h-4 w-4" aria-hidden="true" />
+        <Icon :name="section.icon" class="h-4 w-4" aria-hidden="true" />
         <span>{{ section.label }}</span>
       </button>
     </div>

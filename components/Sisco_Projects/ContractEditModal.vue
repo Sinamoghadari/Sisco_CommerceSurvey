@@ -359,7 +359,7 @@ function onCancel() {
               <section aria-labelledby="sisco-edit-initial-title">
                 <div class="mb-3 flex items-center gap-2">
                   <span class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                    <Icon icon="lucide:file-signature" class="h-4 w-4" aria-hidden="true" />
+                    <Icon name="lucide:file-signature" class="h-4 w-4" aria-hidden="true" />
                   </span>
                   <h3 id="sisco-edit-initial-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">
                     اطلاعات قرارداد اولیه
@@ -379,7 +379,7 @@ function onCancel() {
                 <div class="mb-3 flex items-center justify-between gap-3">
                   <div class="flex items-center gap-2">
                     <span class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                      <Icon icon="lucide:paperclip" class="h-4 w-4" aria-hidden="true" />
+                      <Icon name="lucide:paperclip" class="h-4 w-4" aria-hidden="true" />
                     </span>
                     <h3 id="sisco-edit-addenda-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">
                       الحاقیه‌ها
@@ -390,7 +390,7 @@ function onCancel() {
                     :class="SECONDARY_BUTTON_SM"
                     @click="addAddendum"
                   >
-                    <Icon icon="lucide:plus" class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Icon name="lucide:plus" class="h-3.5 w-3.5" aria-hidden="true" />
                     افزودن الحاقیه
                   </button>
                 </div>
@@ -416,7 +416,7 @@ function onCancel() {
                       :class="NO_BUTTON_SM"
                       @click="removeAddendum(item._key)"
                     >
-                      <Icon icon="lucide:trash-2" class="h-3.5 w-3.5" aria-hidden="true" />
+                      <Icon name="lucide:trash-2" class="h-3.5 w-3.5" aria-hidden="true" />
                       حذف الحاقیه
                     </button>
                   </div>
@@ -437,7 +437,7 @@ function onCancel() {
                 <div class="mb-3 flex items-center justify-between gap-3">
                   <div class="flex items-center gap-2">
                     <span class="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                      <Icon icon="lucide:calendar-clock" class="h-4 w-4" aria-hidden="true" />
+                      <Icon name="lucide:calendar-clock" class="h-4 w-4" aria-hidden="true" />
                     </span>
                     <h3 id="sisco-edit-replans-title" class="text-sm font-bold text-slate-800 dark:text-slate-100">
                       replanها
@@ -448,7 +448,7 @@ function onCancel() {
                     :class="SECONDARY_BUTTON_SM"
                     @click="addReplan"
                   >
-                    <Icon icon="lucide:plus" class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Icon name="lucide:plus" class="h-3.5 w-3.5" aria-hidden="true" />
                     افزودن replan
                   </button>
                 </div>
@@ -474,7 +474,7 @@ function onCancel() {
                       :class="NO_BUTTON_SM"
                       @click="removeReplan(item._key)"
                     >
-                      <Icon icon="lucide:trash-2" class="h-3.5 w-3.5" aria-hidden="true" />
+                      <Icon name="lucide:trash-2" class="h-3.5 w-3.5" aria-hidden="true" />
                       حذف replan
                     </button>
                   </div>

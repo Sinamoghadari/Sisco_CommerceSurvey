@@ -217,7 +217,7 @@ onBeforeUnmount(() => {
         {{ selectedLabel || placeholder }}
       </span>
       <Icon
-        icon="lucide:chevron-down"
+        name="lucide:chevron-down"
         class="h-4 w-4 flex-shrink-0 text-slate-400 transition-transform"
         :class="isOpen ? 'rotate-180' : ''"
         aria-hidden="true"
@@ -274,7 +274,7 @@ onBeforeUnmount(() => {
           <span>الحاقیه شماره {{ option.toLocaleString('fa-IR') }}</span>
           <Icon
             v-if="modelValue === option"
-            icon="lucide:check"
+            name="lucide:check"
             class="h-4 w-4"
             aria-hidden="true"
           />

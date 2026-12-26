@@ -158,7 +158,7 @@ defineExpose({ reset })
         class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
       >
         <Icon
-          :icon="kind === 'financial' ? 'lucide:file-text' : 'lucide:trending-up'"
+          :name="kind === 'financial' ? 'lucide:file-text' : 'lucide:trending-up'"
           class="h-4 w-4"
           aria-hidden="true"
         />
@@ -205,7 +205,7 @@ defineExpose({ reset })
                 :for="fileInputId"
                 class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-within:ring-2 focus-within:ring-slate-900/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
-                <Icon icon="lucide:paperclip" class="h-4 w-4" aria-hidden="true" />
+                <Icon name="lucide:paperclip" class="h-4 w-4" aria-hidden="true" />
                 انتخاب فایل
               </label>
 

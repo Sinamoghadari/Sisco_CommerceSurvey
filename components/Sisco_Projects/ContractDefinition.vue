@@ -236,7 +236,7 @@ function dismissError() {
       <span
         class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
       >
-        <Icon icon="lucide:file-signature" class="h-4 w-4" aria-hidden="true" />
+        <Icon name="lucide:file-signature" class="h-4 w-4" aria-hidden="true" />
       </span>
       <h2 id="sisco-contract-title" class="text-base font-bold text-slate-900 dark:text-white sm:text-lg">
         تعریف قرارداد
@@ -303,7 +303,7 @@ function dismissError() {
     >
       <span class="flex items-start gap-2">
         <Icon
-          icon="lucide:alert-circle"
+          name="lucide:alert-circle"
           class="mt-0.5 h-4 w-4 flex-shrink-0"
           aria-hidden="true"
         />
