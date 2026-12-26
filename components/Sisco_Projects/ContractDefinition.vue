@@ -184,9 +184,10 @@ async function onFinalConfirm() {
     })
   }
   catch (err: unknown) {
-    const fetchErr = err as { statusCode?: number, statusMessage?: string, data?: unknown, message?: string }
+    const fetchErr = err as { statusCode?: number, statusMessage?: string, data?: { message?: string }, message?: string }
     const msg = fetchErr?.message ?? String(err)
-    console.error(`[Sisco_Projects] Final contract submission failed: ${msg}`, {
+    const serverMsg = fetchErr?.data?.message ?? ''
+    console.error(`[Sisco_Projects] Final contract submission failed: ${msg}${serverMsg ? ` | Server: ${serverMsg}` : ''}`, {
       statusCode: fetchErr?.statusCode,
       statusMessage: fetchErr?.statusMessage,
       data: fetchErr?.data,
