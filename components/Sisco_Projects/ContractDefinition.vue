@@ -145,6 +145,7 @@ async function handleUploadExcel() {
   }
 }
 
+const entryMode = ref<'manual' | 'excel'>('manual')
 const savingFinal = ref(false)
 const finalSaved = ref(false)
 const errorMessage = ref('')
@@ -347,6 +348,46 @@ function dismissError() {
     role="tabpanel"
     aria-labelledby="sisco-report-tab-contract"
   >
+    <!-- سوییچ بالای بخش تعریف قرارداد: ورود دستی یا آپلود اکسل -->
+    <div
+      role="tablist"
+      aria-label="روش ثبت قرارداد"
+      class="mb-5 inline-flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-slate-100 p-1.5 dark:border-slate-800 dark:bg-slate-900"
+    >
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="entryMode === 'manual'"
+        :class="[
+          'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20',
+          entryMode === 'manual'
+            ? 'border border-purple-500 bg-white text-slate-900 shadow-sm dark:border-purple-400 dark:bg-slate-800 dark:text-white'
+            : 'border border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200',
+        ]"
+        @click="entryMode = 'manual'"
+      >
+        <Icon name="lucide:file-edit" class="h-4 w-4" aria-hidden="true" />
+        <span>ورود قرارداد جدید به‌صورت دستی</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="entryMode === 'excel'"
+        :class="[
+          'inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20',
+          entryMode === 'excel'
+            ? 'border border-purple-500 bg-white text-slate-900 shadow-sm dark:border-purple-400 dark:bg-slate-800 dark:text-white'
+            : 'border border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200',
+        ]"
+        @click="entryMode = 'excel'"
+      >
+        <Icon name="lucide:file-spreadsheet" class="h-4 w-4" aria-hidden="true" />
+        <span>آپلود فایل اکسل قراردادها</span>
+      </button>
+    </div>
+
+    <template v-if="entryMode === 'manual'">
     <div class="mb-4 flex items-center gap-2">
       <span
         class="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200"
@@ -433,9 +474,11 @@ function dismissError() {
         <Icon name="lucide:x" class="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
+    </template>
 
-    <!-- بخش ورود گروهی قراردادها از فایل اکسل -->
-    <section
+    <template v-else>
+      <!-- بخش ورود گروهی قراردادها از فایل اکسل -->
+      <section
       aria-labelledby="sisco-excel-import-title"
       class="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
     >
@@ -534,6 +577,7 @@ function dismissError() {
         </ul>
       </div>
     </section>
+    </template>
 
     <ContractConfirmationModal
       :open="isFinalConfirmOpen"
