@@ -41,12 +41,46 @@ def _contract_exists(contract_number: str) -> bool:
     return any(item.get("contractNumber") == contract_number for item in _contracts_store)
 
 
+def _validate_addenda_uniqueness(payload: ContractEntity, exclude_contract_number: Optional[str] = None) -> None:
+    seen_seq: set[int] = set()
+    seen_codes: set[str] = set()
+
+    for item in payload.addenda:
+        if item.addendumNumber in seen_seq:
+            raise HTTPException(
+                status_code=400,
+                detail=f"الحاقیه شماره {item.addendumNumber} در این قرارداد تکراری است.",
+            )
+        seen_seq.add(item.addendumNumber)
+
+        code = item.addendumCode.strip()
+        if code:
+            if code in seen_codes:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f'شماره الحاقیه "{code}" در این قرارداد تکراری است.',
+                )
+            seen_codes.add(code)
+
+            for existing in _contracts_store:
+                existing_num = existing.get("contractNumber")
+                if exclude_contract_number and existing_num == exclude_contract_number:
+                    continue
+                for ex_add in existing.get("addenda", []):
+                    if str(ex_add.get("addendumCode", "")).strip() == code:
+                        raise HTTPException(
+                            status_code=409,
+                            detail=f'شماره الحاقیه "{code}" قبلاً در قرارداد "{existing_num}" ثبت شده است.',
+                        )
+
+
 def _insert_unique_contract(payload: ContractEntity) -> dict:
     if _contract_exists(payload.contractNumber):
         raise HTTPException(
-            status_code=400,
-            detail=f'شماره قرارداد "{payload.contractNumber}" قبلاً در سیستم ثبت شده است.',
+            status_code=409,
+            detail="این شماره قرارداد قبلا ثبت شده است",
         )
+    _validate_addenda_uniqueness(payload)
     now = datetime.now(timezone.utc).isoformat()
     data = payload.model_dump()
     data["createdAt"] = data.get("createdAt") or now
@@ -101,6 +135,7 @@ async def create_contract(payload: ContractEntity):
 
 @router.put("/{contract_number}", summary="ویرایش قرارداد موجود")
 async def update_contract(contract_number: str, payload: ContractEntity):
+    _validate_addenda_uniqueness(payload, exclude_contract_number=contract_number)
     now = datetime.now(timezone.utc).isoformat()
     for idx, existing in enumerate(_contracts_store):
         if existing.get("contractNumber") == contract_number:

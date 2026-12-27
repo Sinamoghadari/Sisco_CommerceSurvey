@@ -375,8 +375,8 @@ async function onFinalConfirm() {
       data: fetchErr?.data,
       error: err,
     })
-    if (fetchErr?.statusCode === 409 || serverDetail === 'این شماره قرارداد قبلا ثبت شده است') {
-      errorMessage.value = 'این شماره قرارداد قبلا ثبت شده است'
+    if (serverDetail) {
+      errorMessage.value = serverDetail
     }
     else {
       errorMessage.value = 'ثبت نهایی با خطا روبرو شد. داده‌ها حفظ شده‌اند؛ لطفاً دوباره تلاش کنید.'
@@ -516,7 +516,7 @@ function dismissError() {
             @click="handleAddAddendum"
           >
             <Icon name="lucide:plus" class="h-4 w-4" aria-hidden="true" />
-            <span>افزودن الحاقیه</span>
+            <span>+ افزودن الحاقیه</span>
           </button>
           <span v-if="addedAddenda.length" class="text-xs font-medium text-slate-500">
             تعداد الحاقیه‌های اضافه‌شده: {{ addedAddenda.length.toLocaleString('fa-IR') }}
@@ -552,7 +552,7 @@ function dismissError() {
             @click="handleAddReplan"
           >
             <Icon name="lucide:plus" class="h-4 w-4" aria-hidden="true" />
-            <span>افزودن replan</span>
+            <span>+ افزودن replan</span>
           </button>
           <span v-if="addedReplans.length" class="text-xs font-medium text-slate-500">
             تعداد replanهای اضافه‌شده: {{ addedReplans.length.toLocaleString('fa-IR') }}
