@@ -23,3 +23,10 @@ server/utils
 Ergonomy.Core
 Ergonomy.Service
 Ergonomy.Task
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+backend/**/__pycache__/
+backend/**/*.py[cod]
+.pytest_cache/
