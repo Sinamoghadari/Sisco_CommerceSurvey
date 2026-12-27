@@ -495,6 +495,7 @@ function dismissError() {
 
       <ReplanForm
         v-else
+        :key="`replan-${resetToken}-${replanFormKey}`"
         ref="replanFormRef"
         :initial="replanSource"
         :show-previous="showPrevious"
