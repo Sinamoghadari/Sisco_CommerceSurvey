@@ -56,7 +56,7 @@ export default defineNuxtConfig({
     '@fontsource-variable/fira-code/index.css',
     '@fontsource-variable/inter/index.css',
     '@fontsource-variable/karla/index.css',
-    'vazirmatn/misc/Farsi-Digits/Vazirmatn-FD-font-face.css',
+    '~/assets/css/vazirmatn-fd.css',
   ],
 
   app: {
@@ -205,6 +205,15 @@ export default defineNuxtConfig({
         // profile edit page
         'imask',
       ],
+    },
+  },
+
+  nitro: {
+    devProxy: {
+      '/api/v1': {
+        target: `${process.env.NUXT_FASTAPI_URL || 'http://127.0.0.1:8000'}/api/v1`,
+        changeOrigin: true,
+      },
     },
   },
 })
