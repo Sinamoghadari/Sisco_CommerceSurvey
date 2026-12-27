@@ -484,6 +484,7 @@ function dismissError() {
 
       <AddendumForm
         v-else-if="activeSubTab === 'addendum'"
+        :key="`addendum-${resetToken}-${addendumFormKey}`"
         ref="addendumFormRef"
         :initial="addendumSource"
         :show-previous="showPrevious"
