@@ -179,6 +179,8 @@ function removeAddedAddendum(idx: number) {
   addedAddenda.value.splice(idx, 1)
 }
 
+const replanFormKey = ref(0)
+
 function handleAddReplan() {
   if (!replanFormRef.value?.validate()) {
     return
