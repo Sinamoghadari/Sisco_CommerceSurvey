@@ -319,6 +319,7 @@ function dismissError() {
       </button>
     </div>
 
+    <div class="w-full p-2 mb-2 bg-yellow-500 text-black font-bold text-center rounded">--- DEBUG: REACHED EXCEL SECTION ---</div>
     <ContractExcelImport />
 
     <ContractConfirmationModal

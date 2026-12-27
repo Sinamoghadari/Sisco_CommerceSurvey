@@ -136,6 +136,7 @@ async function handleUpload() {
     aria-labelledby="sisco-excel-import-title"
     class="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
   >
+    <div class="w-full p-4 mb-4 bg-purple-700 text-white font-bold text-center rounded">--- DEBUG: EXCEL IMPORT MOUNTED ---</div>
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-2">
         <Icon name="lucide:file-spreadsheet" class="h-5 w-5 text-slate-700 dark:text-slate-300" aria-hidden="true" />
