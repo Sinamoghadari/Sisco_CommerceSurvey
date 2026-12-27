@@ -97,6 +97,19 @@ async def create_contract(payload: ContractEntity):
     }
 
 
+@router.put("/{contract_number}", summary="ویرایش قرارداد موجود")
+async def update_contract(contract_number: str, payload: ContractEntity):
+    now = datetime.now(timezone.utc).isoformat()
+    for idx, existing in enumerate(_contracts_store):
+        if existing.get("contractNumber") == contract_number:
+            data = payload.model_dump()
+            data["createdAt"] = existing.get("createdAt") or now
+            data["updatedAt"] = now
+            _contracts_store[idx] = data
+            return {"ok": True, "contractNumber": data["contractNumber"], "data": data}
+    raise HTTPException(status_code=404, detail="قرارداد مورد نظر یافت نشد.")
+
+
 @router.delete("/{contract_number}", summary="حذف قرارداد")
 async def delete_contract(contract_number: str):
     for idx, existing in enumerate(_contracts_store):
@@ -118,22 +131,30 @@ async def submit_contract(payload: ContractEntity):
 
 @router.get("/import-template", summary="دانلود نمونه فرم اکسل قراردادها")
 async def download_import_template():
-    sample_row = {
-        "نام شرکت": "شرکت نمونه",
-        "نام پروژه": "پروژه نمونه",
-        "شماره قرارداد": "SI-SAMPLE-01",
-        "تاریخ شروع": "1403/01/01",
-        "تاریخ پایان": "1403/12/29",
-        "مدت زمان(روز)": 365,
-        "مبلغ قرارداد(ریالی)": 1000000000,
-        "مبلغ قرارداد(دلاری)": None,
-        "مبلغ قرارداد(یورویی)": None,
-        "مبلغ قرارداد(یوان)": None,
-    }
-    df = pd.DataFrame([sample_row], columns=REQUIRED_COLUMNS)
+    df = pd.DataFrame(columns=REQUIRED_COLUMNS)
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as writer:
         df.to_excel(writer, index=False, sheet_name="Contracts")
+        ws = writer.sheets["Contracts"]
+        ws.views.sheetView[0].rightToLeft = True
+
+        thin_side = Side(style="thin", color="CBD5E1")
+        cell_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+        header_font = Font(name="Tahoma", size=11, bold=True, color="0F172A")
+        header_fill = PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid")
+        header_align = Alignment(horizontal="center", vertical="center")
+
+        for col_idx, col_name in enumerate(REQUIRED_COLUMNS, start=1):
+            cell = ws.cell(row=1, column=col_idx)
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = header_align
+            cell.border = cell_border
+            col_letter = get_column_letter(col_idx)
+            ws.column_dimensions[col_letter].width = max(len(str(col_name)) * 2.2, 18)
+
+        ws.row_dimensions[1].height = 28
+
     buf.seek(0)
     return StreamingResponse(
         buf,

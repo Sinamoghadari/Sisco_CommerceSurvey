@@ -96,7 +96,7 @@ async function onEditConfirm() {
   saveError.value = ''
 
   try {
-    await store.saveContract(contract)
+    await store.updateContract(contract.contractNumber, contract)
 
     editConfirmOpen.value = false
     pendingEdit.value = null

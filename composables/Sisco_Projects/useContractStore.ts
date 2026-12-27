@@ -546,6 +546,17 @@ export function useContractStore() {
     )
   }
 
+  /**
+   * به‌روزرسانی قرارداد موجود از طریق PUT /api/v1/contracts/{contractNumber}
+   */
+  async function updateContract(contractNumber: string, contract: ContractEntity) {
+    const body = normalizeContractPayload(contract)
+    return await $fetch<{ ok?: boolean, contractNumber: string }>(
+      `/api/v1/contracts/${encodeURIComponent(contractNumber)}`,
+      { method: 'PUT', body },
+    )
+  }
+
   /** خواندن فهرست قراردادهای تو در تو از FastAPI */
   async function listContracts(): Promise<ContractEntity[]> {
     const data = await $fetch<ContractEntity[] | { items?: ContractEntity[], contracts?: ContractEntity[] } | null>('/api/v1/contracts')
@@ -628,6 +639,7 @@ export function useContractStore() {
     save,
     list,
     saveContract,
+    updateContract,
     listContracts,
     deleteContract,
     listCurrencyUnits,
