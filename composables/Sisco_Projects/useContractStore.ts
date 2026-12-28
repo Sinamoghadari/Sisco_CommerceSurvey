@@ -635,6 +635,63 @@ export function useContractStore() {
     })
   }
 
+  /** پیش‌نمایش و اعتبارسنجی فایل اکسل قراردادها */
+  async function previewContractsExcel(file: File) {
+    const formData = new FormData()
+    formData.append('file', file)
+    return await $fetch<{
+      ok: boolean
+      total_rows: number
+      columns: string[]
+      head_rows: Array<Record<string, unknown>>
+      tail_rows: Array<Record<string, unknown>>
+      omitted_count: number
+    }>('/api/v1/contracts/preview-excel', {
+      method: 'POST',
+      body: formData,
+    })
+  }
+
+  /** دانلود فایل نمونه اکسل گزارش مالی */
+  async function downloadFinancialTemplate(): Promise<Blob> {
+    return await $fetch<Blob>('/api/v1/financial-reports/import-template', {
+      responseType: 'blob',
+    })
+  }
+
+  /** پیش‌نمایش و اعتبارسنجی فایل اکسل گزارش مالی */
+  async function previewFinancialExcel(file: File) {
+    const formData = new FormData()
+    formData.append('file', file)
+    return await $fetch<{
+      ok: boolean
+      total_rows: number
+      columns: string[]
+      head_rows: Array<Record<string, unknown>>
+      tail_rows: Array<Record<string, unknown>>
+      omitted_count: number
+    }>('/api/v1/financial-reports/preview-excel', {
+      method: 'POST',
+      body: formData,
+    })
+  }
+
+  /** ثبت نهایی گزارش مالی از فایل اکسل */
+  async function importFinancialExcel(file: File) {
+    const formData = new FormData()
+    formData.append('file', file)
+    return await $fetch<{ ok: boolean, imported_count: number }>(
+      '/api/v1/financial-reports/import-excel',
+      { method: 'POST', body: formData },
+    )
+  }
+
+  /** دریافت فهرست گزارش‌های مالی */
+  async function listFinancialReports(): Promise<Array<Record<string, unknown>>> {
+    const data = await $fetch<Array<Record<string, unknown>> | null>('/api/v1/financial-reports')
+    return Array.isArray(data) ? data : []
+  }
+
   return {
     save,
     list,
@@ -645,6 +702,11 @@ export function useContractStore() {
     listCurrencyUnits,
     listAddendumTypes,
     downloadImportTemplate,
+    previewContractsExcel,
     importContractsExcel,
+    downloadFinancialTemplate,
+    previewFinancialExcel,
+    importFinancialExcel,
+    listFinancialReports,
   }
 }

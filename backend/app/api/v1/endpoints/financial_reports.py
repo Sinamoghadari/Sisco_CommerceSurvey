@@ -1,0 +1,226 @@
+import io
+import re
+from typing import Any, List, Optional
+import pandas as pd
+from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+
+router = APIRouter()
+
+_financial_reports_store: List[dict] = []
+
+REQUIRED_FINANCIAL_COLUMNS = [
+    "شماره قرارداد",
+    "وضعیت قرارداد",
+    "مبلغ پیش پرداخت",
+    "آخرین مبلغ پرداخت شده",
+    "تاریخ آخرین مبلغ پرداخت شده",
+    "مبلغ پرداخت شده تجمعی تاکنون",
+    "مبلغ مستهلک شده پیش پرداخت",
+    "آخرین صورت وضعیت تایید شده",
+    "مبلغ ناخالص تجمعی ثبت شده در آخرین صورت وضعیت تایید شده",
+    "وضعیت مالی پروژه نسبت به آخرین صورت وضعیت‌ تایید شده\n←(مبلغ صورت وضعیت - مبلغ مستهلک شده پیش پرداخت - مبلغ پرداخت شده تجمعی)",
+    "وضعیت",
+    "درصد پیشرفت کار مطابق آخرین صورت وضعیت تایید شده",
+    "توضیحات",
+]
+
+REQUIRED_NOT_NULL_STRINGS = [
+    "شماره قرارداد",
+    "وضعیت قرارداد",
+    "مبلغ پیش پرداخت",
+    "آخرین مبلغ پرداخت شده",
+    "مبلغ پرداخت شده تجمعی تاکنون",
+    "مبلغ مستهلک شده پیش پرداخت",
+    "آخرین صورت وضعیت تایید شده",
+    "مبلغ ناخالص تجمعی ثبت شده در آخرین صورت وضعیت تایید شده",
+    "وضعیت مالی پروژه نسبت به آخرین صورت وضعیت‌ تایید شده\n←(مبلغ صورت وضعیت - مبلغ مستهلک شده پیش پرداخت - مبلغ پرداخت شده تجمعی)",
+]
+
+DATE_COL = "تاریخ آخرین مبلغ پرداخت شده"
+FLOAT_COL = "درصد پیشرفت کار مطابق آخرین صورت وضعیت تایید شده"
+DATE_RE = re.compile(r"^\d{4}/\d{2}/\d{2}$")
+
+
+def _is_empty(val: Any) -> bool:
+    if val is None:
+        return True
+    if isinstance(val, float) and pd.isna(val):
+        return True
+    if isinstance(val, str) and not val.strip():
+        return True
+    return False
+
+
+async def _parse_and_validate_financial_excel(file: UploadFile) -> List[dict]:
+    filename = (file.filename or "").lower()
+    if not (filename.endswith(".xlsx") or filename.endswith(".xls")):
+        raise HTTPException(status_code=400, detail="فایل آپلودشده باید با فرمت اکسل باشد.")
+
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=400, detail="فایل اکسل خالی است.")
+
+    engine = "openpyxl" if filename.endswith(".xlsx") else "xlrd"
+    try:
+        df = pd.read_excel(io.BytesIO(raw), engine=engine, dtype=object)
+    except Exception:
+        raise HTTPException(status_code=400, detail="فایل آپلودشده باید با فرمت اکسل باشد.")
+
+    actual_columns = [str(c) for c in df.columns.tolist()]
+    missing_columns = [c for c in REQUIRED_FINANCIAL_COLUMNS if c not in actual_columns]
+    if missing_columns:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": f"ستون‌های الزامی زیر در فایل اکسل یافت نشدند: {'، '.join(missing_columns)}",
+                "missing_columns": missing_columns,
+            },
+        )
+
+    errors: List[dict] = []
+    parsed_rows: List[dict] = []
+
+    for idx, row in df.iterrows():
+        excel_row = int(idx) + 2
+        record: dict[str, Any] = {}
+        row_ok = True
+
+        for col in REQUIRED_NOT_NULL_STRINGS:
+            val = row[col]
+            if _is_empty(val):
+                errors.append({
+                    "row": excel_row,
+                    "column": col,
+                    "message": f"ستون «{col}» الزامی است و نمی‌تواند خالی باشد.",
+                })
+                row_ok = False
+            else:
+                record[col] = str(val).strip()
+
+        # Nullable Shamsi date
+        date_val = row[DATE_COL]
+        if _is_empty(date_val):
+            record[DATE_COL] = None
+        else:
+            date_str = str(date_val).strip()
+            if not DATE_RE.fullmatch(date_str):
+                errors.append({
+                    "row": excel_row,
+                    "column": DATE_COL,
+                    "message": "فرمت تاریخ باید YYYY/MM/DD باشد.",
+                    "value": date_str,
+                })
+                row_ok = False
+            else:
+                record[DATE_COL] = date_str
+
+        # Nullable strings
+        for opt_col in ["وضعیت", "توضیحات"]:
+            v = row[opt_col]
+            record[opt_col] = None if _is_empty(v) else str(v).strip()
+
+        # Nullable float
+        flt_val = row[FLOAT_COL]
+        if _is_empty(flt_val):
+            record[FLOAT_COL] = None
+        else:
+            try:
+                record[FLOAT_COL] = float(str(flt_val).strip())
+            except ValueError:
+                errors.append({
+                    "row": excel_row,
+                    "column": FLOAT_COL,
+                    "message": "مقدار درصد پیشرفت باید عدد اعشاری معتبر باشد.",
+                    "value": str(flt_val),
+                })
+                row_ok = False
+
+        if row_ok:
+            parsed_rows.append(record)
+
+    if errors:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "فایل گزارش مالی دارای خطای اعتبارسنجی است.",
+                "errors": errors,
+            },
+        )
+
+    return parsed_rows
+
+
+@router.get("", summary="دریافت فهرست گزارش‌های مالی")
+async def list_financial_reports():
+    return _financial_reports_store
+
+
+@router.get("/import-template", summary="دانلود نمونه فرم اکسل گزارش مالی")
+async def download_financial_template():
+    df = pd.DataFrame(columns=REQUIRED_FINANCIAL_COLUMNS)
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False, sheet_name="FinancialReports")
+        ws = writer.sheets["FinancialReports"]
+        ws.views.sheetView[0].rightToLeft = True
+
+        thin_side = Side(style="thin", color="CBD5E1")
+        cell_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+        header_font = Font(name="Tahoma", size=10, bold=True, color="0F172A")
+        header_fill = PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid")
+        header_align = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+        for col_idx, col_name in enumerate(REQUIRED_FINANCIAL_COLUMNS, start=1):
+            cell = ws.cell(row=1, column=col_idx)
+            cell.font = header_font
+            cell.fill = header_fill
+            cell.alignment = header_align
+            cell.border = cell_border
+            col_letter = get_column_letter(col_idx)
+            max_line = max((len(line) for line in str(col_name).split("\n")), default=10)
+            ws.column_dimensions[col_letter].width = max(max_line * 1.6, 20)
+
+        ws.row_dimensions[1].height = 42
+
+    buf.seek(0)
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="financial_reports_template.xlsx"'},
+    )
+
+
+@router.post("/preview-excel", summary="پیش‌نمایش و اعتبارسنجی فایل اکسل گزارش مالی")
+async def preview_financial_excel(file: UploadFile = File(...)):
+    rows = await _parse_and_validate_financial_excel(file)
+    total = len(rows)
+    if total <= 6:
+        head_rows = rows
+        tail_rows = []
+        omitted = 0
+    else:
+        head_rows = rows[:3]
+        tail_rows = rows[-3:]
+        omitted = total - 6
+
+    return {
+        "ok": True,
+        "total_rows": total,
+        "columns": REQUIRED_FINANCIAL_COLUMNS,
+        "head_rows": head_rows,
+        "tail_rows": tail_rows,
+        "omitted_count": omitted,
+    }
+
+
+@router.post("/import-excel", summary="ثبت نهایی گزارش مالی از فایل اکسل")
+async def import_financial_excel(file: UploadFile = File(...)):
+    rows = await _parse_and_validate_financial_excel(file)
+    _financial_reports_store.extend(rows)
+    return {
+        "ok": True,
+        "imported_count": len(rows),
+    }

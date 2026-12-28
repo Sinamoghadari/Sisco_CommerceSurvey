@@ -61,15 +61,25 @@ const excelMissingColumns = ref<string[]>([])
 const excelUnexpectedColumns = ref<string[]>([])
 const excelRowErrors = ref<ExcelRowValidationError[]>([])
 
+const excelPreview = ref<{
+  total_rows: number
+  columns: string[]
+  head_rows: Array<Record<string, unknown>>
+  tail_rows: Array<Record<string, unknown>>
+  omitted_count: number
+} | null>(null)
+const excelPreviewing = ref(false)
+
 function clearExcelFeedback() {
   excelSuccessMessage.value = ''
   excelErrorMessage.value = ''
   excelMissingColumns.value = []
   excelUnexpectedColumns.value = []
   excelRowErrors.value = []
+  excelPreview.value = null
 }
 
-function onExcelFileChange(event: Event) {
+async function onExcelFileChange(event: Event) {
   clearExcelFeedback()
   const input = event.target as HTMLInputElement
   const file = input.files?.[0] ?? null
@@ -85,6 +95,39 @@ function onExcelFileChange(event: Event) {
     return
   }
   excelSelectedFile.value = file
+  excelPreviewing.value = true
+  try {
+    excelPreview.value = await store.previewContractsExcel(file)
+  }
+  catch (err: unknown) {
+    const fetchErr = err as {
+      data?: {
+        detail?: string | {
+          message?: string
+          missing_columns?: string[]
+          unexpected_columns?: string[]
+          errors?: ExcelRowValidationError[]
+        }
+      }
+      message?: string
+    }
+    const detail = fetchErr?.data?.detail
+    if (typeof detail === 'string') {
+      excelErrorMessage.value = detail
+    }
+    else if (detail && typeof detail === 'object') {
+      excelErrorMessage.value = detail.message ?? 'خطا در اعتبارسنجی فایل اکسل.'
+      excelMissingColumns.value = Array.isArray(detail.missing_columns) ? detail.missing_columns : []
+      excelUnexpectedColumns.value = Array.isArray(detail.unexpected_columns) ? detail.unexpected_columns : []
+      excelRowErrors.value = Array.isArray(detail.errors) ? detail.errors : []
+    }
+    else {
+      excelErrorMessage.value = fetchErr?.message ?? 'خطا در بررسی فایل اکسل رخ داد.'
+    }
+  }
+  finally {
+    excelPreviewing.value = false
+  }
 }
 
 async function handleDownloadExcelTemplate() {
@@ -1121,13 +1164,55 @@ function dismissError() {
         <button
           type="button"
           :class="PRIMARY_BUTTON"
-          :disabled="excelUploading || !excelSelectedFile"
+          :disabled="excelUploading || excelPreviewing || !excelPreview"
           @click="handleUploadExcel"
         >
-          <Icon v-if="excelUploading" name="lucide:loader-2" class="h-4 w-4 animate-spin" aria-hidden="true" />
-          <Icon v-else name="lucide:upload" class="h-4 w-4" aria-hidden="true" />
-          <span>{{ excelUploading ? 'در حال بررسی و ثبت...' : 'ورود اطلاعات از اکسل' }}</span>
+          <Icon v-if="excelUploading || excelPreviewing" name="lucide:loader-2" class="h-4 w-4 animate-spin" aria-hidden="true" />
+          <Icon v-else name="lucide:send" class="h-4 w-4" aria-hidden="true" />
+          <span>{{ excelPreviewing ? 'در حال بررسی فایل...' : excelUploading ? 'در حال ثبت...' : 'ارسال اطلاعات' }}</span>
         </button>
+      </div>
+
+      <!-- جدول پیش‌نمایش ۳ سطر اول و ۳ سطر آخر -->
+      <div v-if="excelPreview" class="mt-4 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center justify-between bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+          <span>پیش‌نمایش فایل اکسل (تعداد کل سطرها: {{ excelPreview.total_rows.toLocaleString('fa-IR') }})</span>
+        </div>
+        <table class="min-w-full divide-y divide-slate-200 text-right text-xs dark:divide-slate-700">
+          <thead class="bg-slate-50 dark:bg-slate-800/60">
+            <tr>
+              <th class="px-3 py-2 font-bold text-slate-700 dark:text-slate-300">شماره قرارداد</th>
+              <th class="px-3 py-2 font-bold text-slate-700 dark:text-slate-300">نام پروژه</th>
+              <th class="px-3 py-2 font-bold text-slate-700 dark:text-slate-300">نام شرکت</th>
+              <th class="px-3 py-2 font-bold text-slate-700 dark:text-slate-300">تاریخ شروع</th>
+              <th class="px-3 py-2 font-bold text-slate-700 dark:text-slate-300">تاریخ پایان</th>
+              <th class="px-3 py-2 font-bold text-slate-700 dark:text-slate-300">مدت (روز)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+            <tr v-for="(r, i) in excelPreview.head_rows" :key="`h-${i}`">
+              <td class="px-3 py-2">{{ r.contractNumber }}</td>
+              <td class="px-3 py-2">{{ r.contractName }}</td>
+              <td class="px-3 py-2">{{ r.companyName }}</td>
+              <td class="px-3 py-2">{{ r.startDate }}</td>
+              <td class="px-3 py-2">{{ r.endDate }}</td>
+              <td class="px-3 py-2">{{ r.initialDurationDays }}</td>
+            </tr>
+            <tr v-if="excelPreview.omitted_count > 0" class="bg-slate-50 text-center text-slate-500 dark:bg-slate-800/40">
+              <td colspan="6" class="px-3 py-2 font-medium">
+                ... [{{ excelPreview.omitted_count.toLocaleString('fa-IR') }} سطر میانی] ...
+              </td>
+            </tr>
+            <tr v-for="(r, i) in excelPreview.tail_rows" :key="`t-${i}`">
+              <td class="px-3 py-2">{{ r.contractNumber }}</td>
+              <td class="px-3 py-2">{{ r.contractName }}</td>
+              <td class="px-3 py-2">{{ r.companyName }}</td>
+              <td class="px-3 py-2">{{ r.startDate }}</td>
+              <td class="px-3 py-2">{{ r.endDate }}</td>
+              <td class="px-3 py-2">{{ r.initialDurationDays }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <div

@@ -218,8 +218,31 @@ async def download_import_template():
     )
 
 
-@router.post("/import-excel", response_model=ExcelImportResponse, summary="ورود گروهی قراردادها از فایل اکسل")
-async def import_contracts_excel(file: UploadFile = File(...)):
+@router.post("/preview-excel", summary="پیش‌نمایش و اعتبارسنجی فایل اکسل قراردادها")
+async def preview_contracts_excel(file: UploadFile = File(...)):
+    res = await import_contracts_excel_parse_only(file)
+    rows = [entity.model_dump() for entity in res]
+    total = len(rows)
+    if total <= 6:
+        head_rows = rows
+        tail_rows = []
+        omitted = 0
+    else:
+        head_rows = rows[:3]
+        tail_rows = rows[-3:]
+        omitted = total - 6
+
+    return {
+        "ok": True,
+        "total_rows": total,
+        "columns": REQUIRED_COLUMNS,
+        "head_rows": head_rows,
+        "tail_rows": tail_rows,
+        "omitted_count": omitted,
+    }
+
+
+async def import_contracts_excel_parse_only(file: UploadFile) -> List[ContractEntity]:
     filename = (file.filename or "").lower()
     if not (filename.endswith(".xlsx") or filename.endswith(".xls")):
         raise HTTPException(status_code=400, detail="فایل آپلودشده باید با فرمت اکسل باشد.")
@@ -399,6 +422,12 @@ async def import_contracts_excel(file: UploadFile = File(...)):
             },
         )
 
+    return parsed_entities
+
+
+@router.post("/import-excel", response_model=ExcelImportResponse, summary="ورود گروهی قراردادها از فایل اکسل")
+async def import_contracts_excel(file: UploadFile = File(...)):
+    parsed_entities = await import_contracts_excel_parse_only(file)
     inserted = [_insert_unique_contract(entity) for entity in parsed_entities]
     return ExcelImportResponse(
         ok=True,
