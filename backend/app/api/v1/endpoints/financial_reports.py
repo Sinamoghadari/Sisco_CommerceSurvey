@@ -54,8 +54,6 @@ def _is_empty(val: Any) -> bool:
     return False
 
 
-<<<<<<< HEAD
-=======
 def _normalize_text(text: Any) -> str:
     if text is None or (isinstance(text, float) and pd.isna(text)):
         return ""
@@ -88,7 +86,6 @@ def _find_header_row_and_load(raw: bytes, engine: str) -> pd.DataFrame:
     return excel_file.parse(sheet_name=excel_file.sheet_names[0], header=0, dtype=object)
 
 
->>>>>>> cff6bcb151a52ddadc104849b300d1a18110ee4b
 async def _parse_and_validate_financial_excel(file: UploadFile) -> List[dict]:
     filename = (file.filename or "").lower()
     if not (filename.endswith(".xlsx") or filename.endswith(".xls")):
@@ -100,29 +97,6 @@ async def _parse_and_validate_financial_excel(file: UploadFile) -> List[dict]:
 
     engine = "openpyxl" if filename.endswith(".xlsx") else "xlrd"
     try:
-<<<<<<< HEAD
-        df = pd.read_excel(io.BytesIO(raw), engine=engine, dtype=object)
-    except Exception:
-        raise HTTPException(status_code=400, detail="فایل آپلودشده باید با فرمت اکسل باشد.")
-
-    def _norm_ws(s: str) -> str:
-        return re.sub(r"\s+", " ", s.strip())
-
-    actual_raw = [str(c) for c in df.columns.tolist()]
-    norm_to_actual = {_norm_ws(c): c for c in actual_raw}
-    missing_columns = [c for c in REQUIRED_FINANCIAL_COLUMNS if _norm_ws(c) not in norm_to_actual]
-    if missing_columns:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "message": f"ستون‌های اجباری زیر در فایل اکسل یافت نشدند: {'، '.join(missing_columns)}",
-                "missing_columns": missing_columns,
-            },
-        )
-    # Rename matched normalized headers to exact REQUIRED_FINANCIAL_COLUMNS and drop extra columns
-    rename_map = {norm_to_actual[_norm_ws(c)]: c for c in REQUIRED_FINANCIAL_COLUMNS}
-    df = df.rename(columns=rename_map)[REQUIRED_FINANCIAL_COLUMNS]
-=======
         df = _find_header_row_and_load(raw, engine)
     except Exception:
         raise HTTPException(status_code=400, detail="فایل آپلودشده باید با فرمت اکسل باشد.")
@@ -162,7 +136,6 @@ async def _parse_and_validate_financial_excel(file: UploadFile) -> List[dict]:
         if opt_col not in df.columns:
             df[opt_col] = None
     df = df[REQUIRED_FINANCIAL_COLUMNS]
->>>>>>> cff6bcb151a52ddadc104849b300d1a18110ee4b
 
     errors: List[dict] = []
     parsed_rows: List[dict] = []
