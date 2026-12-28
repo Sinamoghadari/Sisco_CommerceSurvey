@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { PRIMARY_BUTTON, SECONDARY_BUTTON } from '~/composables/Sisco_Projects/useButtonStyles'
+import { SECONDARY_BUTTON, YES_BUTTON } from '~/composables/Sisco_Projects/useButtonStyles'
 import { useContractStore } from '~/composables/Sisco_Projects/useContractStore'
 
 interface RowError {
@@ -189,7 +189,7 @@ onMounted(() => {
 
         <button
           type="button"
-          :class="PRIMARY_BUTTON"
+          :class="YES_BUTTON"
           :disabled="uploading || previewing || !preview"
           @click="handleSubmit"
         >

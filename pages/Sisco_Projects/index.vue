@@ -91,16 +91,7 @@ function dismissConfirmation() {
         <ContractViewer v-else-if="activeSection === 'viewer'" />
 
         <!-- بخش ۱: گزارش مالی پروژه‌ها -->
-        <ReportUploadForm
-          v-if="activeSection === 'financial'"
-          :id="'sisco-report-section-financial'"
-          ref="financialFormRef"
-          kind="financial"
-          title="گزارش مالی پروژه ها"
-          file-label="گزارش مالی"
-          file-hint="تنها یک فایل با فرمت Excel (.xls یا .xlsx) قابل انتخاب است. فایل فقط نامش در این صفحه نمایش داده می‌شود و بارگذاری نمی‌شود."
-          @submit="onFormSubmit"
-        />
+        <FinancialReportUpload v-if="activeSection === 'financial'" />
 
         <!-- بخش ۲: گزارش پیشرفت پروژه‌ها -->
         <ReportUploadForm
