@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import Swal from 'sweetalert2'
 import AddendumForm from '~/components/Sisco_Projects/AddendumForm.vue'
 import ContractConfirmationModal from '~/components/Sisco_Projects/ContractConfirmationModal.vue'
@@ -7,11 +7,23 @@ import ContractSubTabs from '~/components/Sisco_Projects/ContractSubTabs.vue'
 import ContractSummaryTable from '~/components/Sisco_Projects/ContractSummaryTable.vue'
 import InitialContractForm from '~/components/Sisco_Projects/InitialContractForm.vue'
 import ReplanForm from '~/components/Sisco_Projects/ReplanForm.vue'
-import { PRIMARY_BUTTON } from '~/composables/Sisco_Projects/useButtonStyles'
 import {
+  NO_BUTTON_SM,
+  PRIMARY_BUTTON,
+  PRIMARY_BUTTON_SM,
+  SECONDARY_BUTTON,
+} from '~/composables/Sisco_Projects/useButtonStyles'
+import { formatThousands } from '~/composables/Sisco_Projects/useCurrencyFormatter'
+import {
+  addendumPayloadToNested,
   buildContractEntity,
+  contractToAddendumPayload,
+  contractToReplanPayload,
+  formatJalaliText,
+  replanPayloadToNested,
   useContractStore,
   type AddendumPayload,
+  type ContractEntity,
   type InitialContractPayload,
   type NestedAddendum,
   type NestedReplan,
@@ -147,62 +159,281 @@ async function handleUploadExcel() {
   }
 }
 
-const addedAddenda = ref<NestedAddendum[]>([])
-const addedReplans = ref<NestedReplan[]>([])
+/** فهرست‌های محلی هر مرحله؛ با دکمه‌های «افزودن» پر می‌شوند و با «مرحله بعد» تثبیت می‌شوند */
+const addenda = ref<NestedAddendum[]>([])
+const replans = ref<NestedReplan[]>([])
 
-const addendumFormRef = ref<{ validate: () => boolean, getPayload: () => AddendumPayload, reset: () => void } | null>(null)
-const replanFormRef = ref<{ validate: () => boolean, getPayload: () => ReplanPayload, reset: () => void } | null>(null)
+const addendaError = ref('')
+const replansError = ref('')
+const initialError = ref('')
+
+const editingAddendumIndex = ref<number | null>(null)
+const editingReplanIndex = ref<number | null>(null)
+
+/** پیش‌نویس فرم جاری برای حفظ ورودی ناتمام هنگام جابه‌جایی بین زیربخش‌ها */
+const addendumDraft = ref<AddendumPayload | null>(null)
+const replanDraft = ref<ReplanPayload | null>(null)
+
+interface AddendumFormHandle {
+  validate: () => boolean
+  getPayload: () => AddendumPayload
+  reset: (options?: { keepHasAddendum?: boolean }) => void
+  setPayload: (payload: AddendumPayload) => void
+}
+
+interface ReplanFormHandle {
+  validate: () => boolean
+  getPayload: () => ReplanPayload
+  reset: (options?: { keepHasReplan?: boolean }) => void
+  setPayload: (payload: ReplanPayload) => void
+}
+
+const addendumFormRef = ref<AddendumFormHandle | null>(null)
+const replanFormRef = ref<ReplanFormHandle | null>(null)
+
+/** قراردادهای ذخیره‌شده برای اعتبارسنجی آنی یکتایی شماره قرارداد و کد الحاقیه */
+const existingContracts = ref<ContractEntity[]>([])
+
+async function refreshExistingContracts() {
+  try {
+    existingContracts.value = await store.listContracts()
+  }
+  catch {
+    // اگر سرویس در دسترس نبود، اعتبارسنجی نهایی در بک‌اند انجام می‌شود.
+  }
+}
+
+onMounted(() => {
+  void refreshExistingContracts()
+})
+
+function normalizeCode(value: string | null | undefined): string {
+  return String(value ?? '').trim()
+}
+
+function cloneAddendum(item: NestedAddendum): NestedAddendum {
+  return { ...item, details: { ...item.details } }
+}
+
+function cloneReplan(item: NestedReplan): NestedReplan {
+  return { ...item, details: { ...item.details } }
+}
+
+/** اگر مرحله قبلاً تثبیت شده، تغییرات بعدی فهرست را با داده‌ی تثبیت‌شده هم‌گام می‌کند */
+function syncCommittedAddenda() {
+  if (completed.addendum) {
+    submitted.addenda = addenda.value.map(cloneAddendum)
+  }
+}
+
+function syncCommittedReplans() {
+  if (completed.replan) {
+    submitted.replans = replans.value.map(cloneReplan)
+  }
+}
+
+/** شناسایی خطای تکراری بودن الحاقیه به‌صورت آنی (هنگام تایپ کاربر) */
+const addendumDraftDuplicateError = computed(() => {
+  const p = addendumDraft.value
+  if (!p || p.hasAddendum !== 'دارد') {
+    return ''
+  }
+
+  if (p.addendumIndex !== null) {
+    const duplicateSeq = addenda.value.some(
+      (item, index) => index !== editingAddendumIndex.value && item.addendumNumber === p.addendumIndex,
+    )
+    if (duplicateSeq) {
+      return `شماره الحاقیه تکراری است: الحاقیه شماره ${p.addendumIndex.toLocaleString('fa-IR')} قبلاً به فهرست اضافه شده است.`
+    }
+  }
+
+  const code = normalizeCode(p.addendumCode)
+  if (!code) {
+    return ''
+  }
+
+  const duplicateCodeInList = addenda.value.some(
+    (item, index) => index !== editingAddendumIndex.value && normalizeCode(item.addendumCode) === code,
+  )
+  if (duplicateCodeInList) {
+    return `شماره الحاقیه تکراری است: کد «${code}» قبلاً به فهرست اضافه شده است.`
+  }
+
+  const duplicateInExisting = existingContracts.value.find(contract =>
+    (contract.addenda ?? []).some(item => normalizeCode(item.addendumCode) === code),
+  )
+  if (duplicateInExisting) {
+    return `شماره الحاقیه تکراری است: کد «${code}» قبلاً در قرارداد «${duplicateInExisting.contractNumber}» ثبت شده است.`
+  }
+
+  return ''
+})
+
+const visibleAddendumError = computed(() => addendaError.value || addendumDraftDuplicateError.value)
+
+function formatAmount(value: number | null | undefined): string {
+  if (value === null || value === undefined) {
+    return '—'
+  }
+  return formatThousands(value) || '0'
+}
+
+function onAddendumDraft(payload: AddendumPayload) {
+  addendumDraft.value = payload
+  if (addendaError.value) {
+    addendaError.value = ''
+  }
+}
+
+function onReplanDraft(payload: ReplanPayload) {
+  replanDraft.value = payload
+  if (replansError.value) {
+    replansError.value = ''
+  }
+}
 
 function handleAddAddendum() {
-  if (!addendumFormRef.value?.validate()) {
+  addendaError.value = ''
+  const form = addendumFormRef.value
+  if (!form?.validate()) {
     return
   }
-  const p = addendumFormRef.value.getPayload()
-  if (p.hasAddendum !== 'دارد' || !p.addendumIndex || !p.addendumType) {
+
+  const p = form.getPayload()
+  if (p.hasAddendum !== 'دارد' || p.addendumIndex === null || !p.addendumType) {
+    addendaError.value = 'برای افزودن الحاقیه، گزینه «دارد» را انتخاب کرده و فیلدهای الزامی را تکمیل کنید.'
     return
   }
-  addedAddenda.value.push({
-    addendumNumber: p.addendumIndex,
-    addendumCode: p.addendumCode.trim(),
-    addendumType: p.addendumType,
-    details: {
-      newAmountIRR: p.newAmountIRR,
-      newAmountForeign: p.newAmountForeign,
-      currencyUnit: p.currencyUnit,
-      newContractDate: p.newContractDate ? p.newContractDate : null,
-    },
-  })
-  addendumFormRef.value.reset()
+
+  const code = normalizeCode(p.addendumCode)
+
+  const duplicateSeqIndex = addenda.value.findIndex(
+    (item, index) => index !== editingAddendumIndex.value && item.addendumNumber === p.addendumIndex,
+  )
+  if (duplicateSeqIndex !== -1) {
+    addendaError.value = `شماره الحاقیه تکراری است: الحاقیه شماره ${p.addendumIndex.toLocaleString('fa-IR')} قبلاً به فهرست اضافه شده است.`
+    return
+  }
+
+  const duplicateCodeInList = addenda.value.findIndex(
+    (item, index) => index !== editingAddendumIndex.value && normalizeCode(item.addendumCode) === code,
+  )
+  if (duplicateCodeInList !== -1) {
+    addendaError.value = `شماره الحاقیه تکراری است: کد «${code}» قبلاً به فهرست اضافه شده است.`
+    return
+  }
+
+  const duplicateInExisting = existingContracts.value.find(contract =>
+    (contract.addenda ?? []).some(item => normalizeCode(item.addendumCode) === code),
+  )
+  if (duplicateInExisting) {
+    addendaError.value = `شماره الحاقیه تکراری است: کد «${code}» قبلاً در قرارداد «${duplicateInExisting.contractNumber}» ثبت شده است.`
+    return
+  }
+
+  const nested = addendumPayloadToNested(p)
+
+  if (editingAddendumIndex.value !== null && addenda.value[editingAddendumIndex.value]) {
+    addenda.value.splice(editingAddendumIndex.value, 1, nested)
+    editingAddendumIndex.value = null
+  }
+  else {
+    addenda.value.push(nested)
+  }
+
+  addendumDraft.value = null
+  addendaError.value = ''
+  syncCommittedAddenda()
+  form.reset({ keepHasAddendum: true })
 }
 
-function removeAddedAddendum(idx: number) {
-  addedAddenda.value.splice(idx, 1)
+function editAddendum(index: number) {
+  const item = addenda.value[index]
+  if (!item) {
+    return
+  }
+  addendaError.value = ''
+  editingAddendumIndex.value = index
+  const payload = contractToAddendumPayload(item)
+  addendumDraft.value = payload
+  addendumFormRef.value?.setPayload(payload)
 }
 
-const replanFormKey = ref(0)
+function cancelEditAddendum() {
+  editingAddendumIndex.value = null
+  addendaError.value = ''
+  addendumDraft.value = null
+  addendumFormRef.value?.reset({ keepHasAddendum: true })
+}
+
+function removeAddendum(index: number) {
+  addenda.value.splice(index, 1)
+  if (editingAddendumIndex.value === index) {
+    cancelEditAddendum()
+  }
+  else if (editingAddendumIndex.value !== null && editingAddendumIndex.value > index) {
+    editingAddendumIndex.value -= 1
+  }
+  syncCommittedAddenda()
+}
 
 function handleAddReplan() {
-  if (!replanFormRef.value?.validate()) {
+  replansError.value = ''
+  const form = replanFormRef.value
+  if (!form?.validate()) {
     return
   }
-  const p = replanFormRef.value.getPayload()
+
+  const p = form.getPayload()
   if (p.hasReplan !== 'بله') {
+    replansError.value = 'برای افزودن replan، گزینه «بله» را انتخاب کرده و فیلدهای الزامی را تکمیل کنید.'
     return
   }
-  addedReplans.value.push({
-    isRelatedToAddendum: p.relatedToAddendum === 'بله',
-    relatedAddendumNumber: p.relatedToAddendum === 'بله' ? p.relatedAddendumNumber : null,
-    replanDate: p.replanDate ? p.replanDate : null,
-    details: {
-      hasReplan: 'بله',
-      relatedToAddendum: p.relatedToAddendum === 'بله' ? 'بله' : 'خیر',
-    },
-  })
-  replanFormRef.value.reset()
+
+  const nested = replanPayloadToNested(p)
+  if (editingReplanIndex.value !== null && replans.value[editingReplanIndex.value]) {
+    replans.value.splice(editingReplanIndex.value, 1, nested)
+    editingReplanIndex.value = null
+  }
+  else {
+    replans.value.push(nested)
+  }
+
+  replanDraft.value = null
+  replansError.value = ''
+  syncCommittedReplans()
+  form.reset({ keepHasReplan: true })
 }
 
-function removeAddedReplan(idx: number) {
-  addedReplans.value.splice(idx, 1)
+function editReplan(index: number) {
+  const item = replans.value[index]
+  if (!item) {
+    return
+  }
+  replansError.value = ''
+  editingReplanIndex.value = index
+  const payload = contractToReplanPayload(item)
+  replanDraft.value = payload
+  replanFormRef.value?.setPayload(payload)
+}
+
+function cancelEditReplan() {
+  editingReplanIndex.value = null
+  replansError.value = ''
+  replanDraft.value = null
+  replanFormRef.value?.reset({ keepHasReplan: true })
+}
+
+function removeReplan(index: number) {
+  replans.value.splice(index, 1)
+  if (editingReplanIndex.value === index) {
+    cancelEditReplan()
+  }
+  else if (editingReplanIndex.value !== null && editingReplanIndex.value > index) {
+    editingReplanIndex.value -= 1
+  }
+  syncCommittedReplans()
 }
 
 const entryMode = ref<'manual' | 'excel'>('manual')
@@ -212,15 +443,15 @@ const errorMessage = ref('')
 /** کلید بازسازی فرم‌ها برای پاک شدن کامل مقادیر پس از ثبت نهایی */
 const resetToken = ref(0)
 
-/** داده‌های ثبت‌شده‌ی هر مرحله (حافظه‌ی کلاینت) */
+/** داده‌های تثبیت‌شده‌ی هر مرحله (حافظه‌ی کلاینت) */
 const submitted = reactive<{
   initial: InitialContractPayload | null
-  addendum: AddendumPayload | null
-  replan: ReplanPayload | null
+  addenda: NestedAddendum[]
+  replans: NestedReplan[]
 }>({
   initial: null,
-  addendum: null,
-  replan: null,
+  addenda: [],
+  replans: [],
 })
 
 /** وضعیت تکمیل هر مرحله */
@@ -230,24 +461,20 @@ const completed = reactive<Record<Step, boolean>>({
   replan: false,
 })
 
-/**
- * پیش‌نویس در حال ویرایش هر مرحله.
- * با جابه‌جایی بین زیربخش‌ها، ویرایش‌های ناتمام از بین نمی‌رود.
- */
+/** پیش‌نویس قرارداد اولیه؛ با جابه‌جایی بین زیربخش‌ها حفظ می‌شود */
 const drafts = reactive<{
   initial: InitialContractPayload | null
-  addendum: AddendumPayload | null
-  replan: ReplanPayload | null
 }>({
   initial: null,
-  addendum: null,
-  replan: null,
 })
 
-/** مقدار نمایشی هر مرحله: پیش‌نویس در حال ویرایش در صورت وجود، وگرنه داده‌ی ثبت‌شده */
+/** مقدار نمایشی قرارداد اولیه: پیش‌نویس در حال ویرایش در صورت وجود، وگرنه داده‌ی ثبت‌شده */
 const initialSource = computed<InitialContractPayload | null>(() => drafts.initial ?? submitted.initial)
-const addendumSource = computed<AddendumPayload | null>(() => drafts.addendum ?? submitted.addendum)
-const replanSource = computed<ReplanPayload | null>(() => drafts.replan ?? submitted.replan)
+
+/** الحاقیه‌های تثبیت‌شده‌ی همان قرارداد برای انتخاب در مرحله‌ی replan */
+const availableAddendumsForReplan = computed<AddendumPayload[]>(() =>
+  submitted.addenda.map(item => contractToAddendumPayload(item)),
+)
 
 function nextStep(step: Step): Step | null {
   const index = STEP_ORDER.indexOf(step)
@@ -279,45 +506,78 @@ const allCompleted = computed(() =>
 )
 
 const hasAnySubmitted = computed(() =>
-  Boolean(submitted.initial || submitted.addendum || submitted.replan),
+  Boolean(submitted.initial) || submitted.addenda.length > 0 || submitted.replans.length > 0,
 )
 
 const showPrevious = computed(() => previousStepOf(activeSubTab.value) !== null)
 
-/** ثبت مرحله و باز کردن قفل مرحله‌ی بعدی + پیمایش خودکار */
-function onSubmit(step: Step, payload: InitialContractPayload | AddendumPayload | ReplanPayload) {
-  submitted[step] = payload as never
-  completed[step] = true
-  drafts[step] = null
+const initialDuplicateError = computed(() => {
+  const contractNumber = drafts.initial?.contractNumber.trim() ?? ''
+  if (!contractNumber) {
+    return ''
+  }
+  const duplicate = existingContracts.value.some(
+    contract => contract.contractNumber.trim() === contractNumber,
+  )
+  return duplicate ? 'این شماره قرارداد قبلا ثبت شده است' : ''
+})
 
-  const next = nextStep(step)
-  if (next) {
-    activeSubTab.value = next
+const visibleInitialError = computed(() => initialError.value || initialDuplicateError.value)
+
+function onInitialDraft(payload: InitialContractPayload) {
+  drafts.initial = payload
+  if (initialError.value) {
+    initialError.value = ''
   }
 }
 
-/**
- * به‌روزرسانی پیش‌نویس در حال ویرایش.
- * اگر مرحله‌ی ویرایش‌شده یا مراحل بعدی تکمیل شده باشند، ویرایش آن‌ها را باطل می‌کند
- * چون داده‌ی آن‌ها ممکن است وابسته به مقدار تغییرکرده باشد.
- * خودِ پیش‌نویس حفظ می‌شود تا ویرایش‌های ناتمام از بین نرود.
- */
-function onDraft(step: Step, payload: InitialContractPayload | AddendumPayload | ReplanPayload) {
-  drafts[step] = payload as never
+/** ثبت قرارداد اولیه و ورود به مرحله‌ی الحاقیه */
+async function handleInitialSubmit(payload: InitialContractPayload) {
+  initialError.value = ''
+  const contractNumber = payload.contractNumber.trim()
 
-  const index = STEP_ORDER.indexOf(step)
-  const shouldInvalidate = STEP_ORDER.slice(index).some(item => completed[item])
-
-  if (!shouldInvalidate) {
+  await refreshExistingContracts()
+  const duplicate = existingContracts.value.some(
+    contract => contract.contractNumber.trim() === contractNumber,
+  )
+  if (duplicate) {
+    initialError.value = 'این شماره قرارداد قبلا ثبت شده است'
     return
   }
 
-  for (let i = index; i < STEP_ORDER.length; i++) {
-    completed[STEP_ORDER[i]] = false
-    submitted[STEP_ORDER[i]] = null
-  }
-
+  submitted.initial = payload
+  completed.initial = true
+  drafts.initial = null
   finalSaved.value = false
+  activeSubTab.value = 'addendum'
+  await nextTick()
+}
+
+/** تثبیت فهرست الحاقیه‌ها و رفتن به مرحله‌ی replan (فهرست می‌تواند خالی باشد) */
+async function submitAddendumStep() {
+  addendaError.value = ''
+  submitted.addenda = addenda.value.map(cloneAddendum)
+  completed.addendum = true
+  editingAddendumIndex.value = null
+  addendumDraft.value = null
+  finalSaved.value = false
+
+  const next = nextStep('addendum')
+  if (next) {
+    activeSubTab.value = next
+  }
+  await nextTick()
+}
+
+/** تثبیت فهرست replanها و نمایش دکمه‌ی ارسال نهایی (فهرست می‌تواند خالی باشد) */
+async function submitReplanStep() {
+  replansError.value = ''
+  submitted.replans = replans.value.map(cloneReplan)
+  completed.replan = true
+  editingReplanIndex.value = null
+  replanDraft.value = null
+  finalSaved.value = false
+  await nextTick()
 }
 
 function goPrevious() {
@@ -339,15 +599,21 @@ async function onFinalConfirm() {
       throw new Error('اطلاعات قرارداد اولیه ناقص است.')
     }
 
-    // ذخیره‌ی یکپارچه‌ی قرارداد با الحاقیه‌ها و replanهای تو در تو
-    const entity = buildContractEntity(submitted.initial, submitted.addendum, submitted.replan)
-    if (addedAddenda.value.length > 0) {
-      entity.addenda = [...addedAddenda.value]
-    }
-    if (addedReplans.value.length > 0) {
-      entity.replans = [...addedReplans.value]
-    }
+    // ذخیره‌ی یکپارچه‌ی قرارداد با تمام الحاقیه‌ها و replanهای تو در تو
+    const entity = buildContractEntity(submitted.initial, null, null)
+    entity.addenda = submitted.addenda.map(cloneAddendum)
+    entity.replans = submitted.replans.map(cloneReplan)
     await store.saveContract(entity)
+
+    const existingIndex = existingContracts.value.findIndex(
+      contract => contract.contractNumber.trim() === entity.contractNumber.trim(),
+    )
+    if (existingIndex === -1) {
+      existingContracts.value.push(JSON.parse(JSON.stringify(entity)) as ContractEntity)
+    }
+    else {
+      existingContracts.value.splice(existingIndex, 1, JSON.parse(JSON.stringify(entity)) as ContractEntity)
+    }
 
     finalSaved.value = true
     isFinalConfirmOpen.value = false
@@ -392,14 +658,20 @@ async function onFinalConfirm() {
 /** بازگرداندن کامل فضای کاری به حالت اولیه */
 function resetWorkspace() {
   submitted.initial = null
-  submitted.addendum = null
-  submitted.replan = null
-  addedAddenda.value = []
-  addedReplans.value = []
+  submitted.addenda = []
+  submitted.replans = []
+
+  addenda.value = []
+  replans.value = []
 
   drafts.initial = null
-  drafts.addendum = null
-  drafts.replan = null
+  addendumDraft.value = null
+  replanDraft.value = null
+  editingAddendumIndex.value = null
+  editingReplanIndex.value = null
+  addendaError.value = ''
+  replansError.value = ''
+  initialError.value = ''
 
   completed.initial = false
   completed.addendum = false
@@ -475,120 +747,287 @@ function dismissError() {
     <ContractSubTabs v-model="activeSubTab" :disabled-steps="disabledSteps" />
 
     <div class="mt-5" :key="resetToken">
-      <InitialContractForm
-        v-if="activeSubTab === 'initial'"
-        :initial="initialSource"
-        :show-previous="showPrevious"
-        @submit="onSubmit('initial', $event)"
-        @draft="onDraft('initial', $event)"
-        @previous="goPrevious"
-      />
+      <template v-if="activeSubTab === 'initial'">
+        <InitialContractForm
+          :initial="initialSource"
+          :show-previous="showPrevious"
+          @submit="handleInitialSubmit"
+          @draft="onInitialDraft"
+          @previous="goPrevious"
+        />
+        <div
+          v-if="visibleInitialError"
+          role="alert"
+          class="mt-4 flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/50 dark:bg-red-500/10 dark:text-red-300"
+        >
+          <Icon name="lucide:alert-circle" class="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+          <span>{{ visibleInitialError }}</span>
+        </div>
+      </template>
 
-      <AddendumForm
-        v-else-if="activeSubTab === 'addendum'"
-        :key="`addendum-${resetToken}-${addendumFormKey}`"
-        ref="addendumFormRef"
-        :initial="addendumSource"
-        :show-previous="showPrevious"
-        @submit="onSubmit('addendum', $event)"
-        @draft="onDraft('addendum', $event)"
-        @previous="goPrevious"
-      />
+      <template v-else-if="activeSubTab === 'addendum'">
+        <AddendumForm
+          ref="addendumFormRef"
+          :initial="addendumDraft"
+          :default-has-addendum="'دارد'"
+          :show-previous="false"
+          :hide-actions="true"
+          @submit="handleAddAddendum"
+          @draft="onAddendumDraft"
+        />
 
-      <ReplanForm
-        v-else
-        :key="`replan-${resetToken}-${replanFormKey}`"
-        ref="replanFormRef"
-        :initial="replanSource"
-        :show-previous="showPrevious"
-        :available-addendums="addendumSource ? [addendumSource] : []"
-        @submit="onSubmit('replan', $event)"
-        @draft="onDraft('replan', $event)"
-        @previous="goPrevious"
-      />
-
-      <!-- افزودن چند الحاقیه -->
-      <div v-if="activeSubTab === 'addendum'" class="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            :class="SECONDARY_BUTTON"
-            @click="handleAddAddendum"
-          >
-            <Icon name="lucide:plus" class="h-4 w-4" aria-hidden="true" />
-            <span>+ افزودن الحاقیه</span>
-          </button>
-          <span v-if="addedAddenda.length" class="text-xs font-medium text-slate-500">
-            تعداد الحاقیه‌های اضافه‌شده: {{ addedAddenda.length.toLocaleString('fa-IR') }}
-          </span>
+        <div
+          v-if="visibleAddendumError"
+          role="alert"
+          class="mt-4 flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/50 dark:bg-red-500/10 dark:text-red-300"
+        >
+          <Icon name="lucide:alert-circle" class="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+          <span>{{ visibleAddendumError }}</span>
         </div>
 
-        <ul v-if="addedAddenda.length" class="mt-3 space-y-2">
-          <li
-            v-for="(item, idx) in addedAddenda"
-            :key="idx"
-            class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800/60"
-          >
-            <span>
-              الحاقیه {{ item.addendumNumber }} — کد {{ item.addendumCode || '-' }} ({{ item.addendumType }})
+        <!-- افزودن چند الحاقیه -->
+        <div class="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                :class="SECONDARY_BUTTON"
+                @click="handleAddAddendum"
+              >
+                <Icon name="lucide:plus" class="h-4 w-4" aria-hidden="true" />
+                <span>{{ editingAddendumIndex === null ? '+ افزودن الحاقیه' : 'ذخیره تغییرات الحاقیه' }}</span>
+              </button>
+              <button
+                v-if="editingAddendumIndex !== null"
+                type="button"
+                :class="SECONDARY_BUTTON"
+                @click="cancelEditAddendum"
+              >
+                انصراف از ویرایش
+              </button>
+            </div>
+            <span v-if="addenda.length" class="text-xs font-medium text-slate-500">
+              تعداد الحاقیه‌های اضافه‌شده: {{ addenda.length.toLocaleString('fa-IR') }}
             </span>
+          </div>
+
+          <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+            <table class="min-w-full divide-y divide-slate-200 text-xs dark:divide-slate-700">
+              <thead class="bg-slate-50 dark:bg-slate-800/60">
+                <tr>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">الحاقیه شماره</th>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">شماره الحاقیه</th>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">نوع الحاقیه</th>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">مبلغ ریالی جدید</th>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">مبلغ ارزی جدید</th>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">تاریخ جدید قرارداد</th>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-center font-bold text-slate-600 dark:text-slate-300">عملیات</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 bg-white dark:divide-slate-700 dark:bg-slate-900">
+                <tr v-if="addenda.length === 0">
+                  <td colspan="7" class="px-3 py-4 text-center text-slate-500 dark:text-slate-400">
+                    هنوز الحاقیه‌ای اضافه نشده است.
+                  </td>
+                </tr>
+                <tr v-for="(item, idx) in addenda" :key="`addendum-row-${idx}`">
+                  <td class="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
+                    {{ item.addendumNumber.toLocaleString('fa-IR') }}
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
+                    {{ item.addendumCode || '—' }}
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
+                    {{ item.addendumType }}
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
+                    {{ formatAmount(item.details.newAmountIRR) }}
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
+                    <template v-if="(item.details.newAmountForeign ?? 0) > 0">
+                      {{ formatAmount(item.details.newAmountForeign) }} {{ item.details.currencyUnit ?? '' }}
+                    </template>
+                    <template v-else>—</template>
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
+                    {{ formatJalaliText(item.details.newContractDate) }}
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-2">
+                    <div class="flex items-center justify-center gap-1.5">
+                      <button
+                        type="button"
+                        :class="PRIMARY_BUTTON_SM"
+                        @click="editAddendum(idx)"
+                      >
+                        <Icon name="lucide:edit-2" class="h-3.5 w-3.5" aria-hidden="true" />
+                        ویرایش
+                      </button>
+                      <button
+                        type="button"
+                        :class="NO_BUTTON_SM"
+                        @click="removeAddendum(idx)"
+                      >
+                        <Icon name="lucide:trash-2" class="h-3.5 w-3.5" aria-hidden="true" />
+                        حذف
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <button
+              v-if="showPrevious"
+              type="button"
+              :class="SECONDARY_BUTTON"
+              @click="goPrevious"
+            >
+              صفحه قبل
+            </button>
+            <span v-else />
             <button
               type="button"
-              class="text-red-600 hover:underline dark:text-red-400"
-              @click="removeAddedAddendum(idx)"
+              :class="PRIMARY_BUTTON"
+              @click="submitAddendumStep"
             >
-              حذف
+              ثبت و رفتن به مرحله بعد
             </button>
-          </li>
-        </ul>
-      </div>
+          </div>
+        </div>
+      </template>
 
-      <!-- افزودن چند replan -->
-      <div v-if="activeSubTab === 'replan'" class="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            :class="SECONDARY_BUTTON"
-            @click="handleAddReplan"
-          >
-            <Icon name="lucide:plus" class="h-4 w-4" aria-hidden="true" />
-            <span>+ افزودن replan</span>
-          </button>
-          <span v-if="addedReplans.length" class="text-xs font-medium text-slate-500">
-            تعداد replanهای اضافه‌شده: {{ addedReplans.length.toLocaleString('fa-IR') }}
-          </span>
+      <template v-else>
+        <ReplanForm
+          ref="replanFormRef"
+          :initial="replanDraft"
+          :default-has-replan="'بله'"
+          :show-previous="false"
+          :hide-actions="true"
+          :available-addendums="availableAddendumsForReplan"
+          @submit="handleAddReplan"
+          @draft="onReplanDraft"
+        />
+
+        <div
+          v-if="replansError"
+          role="alert"
+          class="mt-4 flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/50 dark:bg-red-500/10 dark:text-red-300"
+        >
+          <Icon name="lucide:alert-circle" class="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+          <span>{{ replansError }}</span>
         </div>
 
-        <ul v-if="addedReplans.length" class="mt-3 space-y-2">
-          <li
-            v-for="(item, idx) in addedReplans"
-            :key="idx"
-            class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800/60"
-          >
-            <span>
-              تاریخ: {{ item.replanDate || '-' }}
-              <span v-if="item.isRelatedToAddendum && item.relatedAddendumNumber">
-                (مرتبط با الحاقیه {{ item.relatedAddendumNumber }})
-              </span>
+        <!-- افزودن چند replan -->
+        <div class="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                :class="SECONDARY_BUTTON"
+                @click="handleAddReplan"
+              >
+                <Icon name="lucide:plus" class="h-4 w-4" aria-hidden="true" />
+                <span>{{ editingReplanIndex === null ? '+ افزودن replan' : 'ذخیره تغییرات replan' }}</span>
+              </button>
+              <button
+                v-if="editingReplanIndex !== null"
+                type="button"
+                :class="SECONDARY_BUTTON"
+                @click="cancelEditReplan"
+              >
+                انصراف از ویرایش
+              </button>
+            </div>
+            <span v-if="replans.length" class="text-xs font-medium text-slate-500">
+              تعداد replanهای اضافه‌شده: {{ replans.length.toLocaleString('fa-IR') }}
             </span>
+          </div>
+
+          <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
+            <table class="min-w-full divide-y divide-slate-200 text-xs dark:divide-slate-700">
+              <thead class="bg-slate-50 dark:bg-slate-800/60">
+                <tr>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">ردیف</th>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">مربوط به الحاقیه</th>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">شماره الحاقیه</th>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-right font-bold text-slate-600 dark:text-slate-300">تاریخ replan</th>
+                  <th scope="col" class="whitespace-nowrap px-3 py-2 text-center font-bold text-slate-600 dark:text-slate-300">عملیات</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 bg-white dark:divide-slate-700 dark:bg-slate-900">
+                <tr v-if="replans.length === 0">
+                  <td colspan="5" class="px-3 py-4 text-center text-slate-500 dark:text-slate-400">
+                    هنوز replanای اضافه نشده است.
+                  </td>
+                </tr>
+                <tr v-for="(item, idx) in replans" :key="`replan-row-${idx}`">
+                  <td class="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
+                    {{ (idx + 1).toLocaleString('fa-IR') }}
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
+                    {{ item.isRelatedToAddendum ? 'بله' : 'خیر' }}
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
+                    {{ item.relatedAddendumNumber === null ? '—' : item.relatedAddendumNumber.toLocaleString('fa-IR') }}
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-2 text-slate-700 dark:text-slate-200">
+                    {{ formatJalaliText(item.replanDate) }}
+                  </td>
+                  <td class="whitespace-nowrap px-3 py-2">
+                    <div class="flex items-center justify-center gap-1.5">
+                      <button
+                        type="button"
+                        :class="PRIMARY_BUTTON_SM"
+                        @click="editReplan(idx)"
+                      >
+                        <Icon name="lucide:edit-2" class="h-3.5 w-3.5" aria-hidden="true" />
+                        ویرایش
+                      </button>
+                      <button
+                        type="button"
+                        :class="NO_BUTTON_SM"
+                        @click="removeReplan(idx)"
+                      >
+                        <Icon name="lucide:trash-2" class="h-3.5 w-3.5" aria-hidden="true" />
+                        حذف
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <button
+              v-if="showPrevious"
+              type="button"
+              :class="SECONDARY_BUTTON"
+              @click="goPrevious"
+            >
+              صفحه قبل
+            </button>
+            <span v-else />
             <button
               type="button"
-              class="text-red-600 hover:underline dark:text-red-400"
-              @click="removeAddedReplan(idx)"
+              :class="PRIMARY_BUTTON"
+              @click="submitReplanStep"
             >
-              حذف
+              ثبت و رفتن به مرحله بعد
             </button>
-          </li>
-        </ul>
-      </div>
+          </div>
+        </div>
+      </template>
     </div>
 
     <!-- جدول خلاصه (همواره پس از اولین ثبت مرحله نمایش داده می‌شود) -->
     <ContractSummaryTable
       v-if="hasAnySubmitted"
       :initial="submitted.initial"
-      :addendum="submitted.addendum"
-      :replan="submitted.replan"
+      :addenda="submitted.addenda"
+      :replans="submitted.replans"
     />
 
     <!-- دکمه‌ی ثبت نهایی -->

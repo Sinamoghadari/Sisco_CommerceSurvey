@@ -1,5 +1,5 @@
 from typing import Optional, List, Literal
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from schemas.common import CurrencyUnit, AddendumType
 
 
@@ -15,6 +15,14 @@ class NestedAddendum(BaseModel):
     addendumCode: str
     addendumType: AddendumType
     details: AddendumDetails
+
+    @field_validator("addendumCode")
+    @classmethod
+    def validate_addendum_code(cls, value: str) -> str:
+        code = value.strip()
+        if not code:
+            raise ValueError("شماره الحاقیه الزامی است.")
+        return code
 
 
 class ReplanDetails(BaseModel):
@@ -45,6 +53,14 @@ class ContractEntity(BaseModel):
     replans: List[NestedReplan] = Field(default_factory=list)
     createdAt: Optional[str] = None
     updatedAt: Optional[str] = None
+
+    @field_validator("contractNumber")
+    @classmethod
+    def validate_contract_number(cls, value: str) -> str:
+        contract_number = value.strip()
+        if not contract_number:
+            raise ValueError("شماره قرارداد الزامی است.")
+        return contract_number
 
     @model_validator(mode="after")
     def validate_initial_duration(self) -> "ContractEntity":

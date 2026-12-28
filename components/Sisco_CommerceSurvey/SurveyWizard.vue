@@ -53,15 +53,15 @@ function confirmSubmit() {
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
       <div class="flex flex-wrap items-center gap-2">
         <span class="chip">
-          <Icon icon="lucide:package" class="w-3.5 h-3.5" />
+          <Icon name="lucide:package" class="w-3.5 h-3.5" />
           گروه: <b>{{ groupLabel(selection.group) }}</b>
         </span>
         <span class="chip">
-          <Icon :icon="selection.type === 'export' ? 'lucide:globe' : 'lucide:map-pin'" class="w-3.5 h-3.5" />
+          <Icon :name="selection.type === 'export' ? 'lucide:globe' : 'lucide:map-pin'" class="w-3.5 h-3.5" />
           نوع: <b>{{ typeLabel(selection.type) }}</b>
         </span>
         <span class="chip chip--muted">
-          <Icon icon="lucide:list-checks" class="w-3.5 h-3.5" />
+          <Icon name="lucide:list-checks" class="w-3.5 h-3.5" />
           {{ answeredCount }} / {{ totalQuestions }} پاسخ
         </span>
       </div>
@@ -70,7 +70,7 @@ function confirmSubmit() {
         class="text-xs font-bold text-primary-600 dark:text-primary-400 hover:underline underline-offset-4 flex items-center gap-1"
         @click="emit('change-selection')"
       >
-        <Icon icon="lucide:rotate-ccw" class="w-3.5 h-3.5" />
+        <Icon name="lucide:rotate-ccw" class="w-3.5 h-3.5" />
         تغییر پارامترها
       </button>
     </div>
@@ -92,10 +92,10 @@ function confirmSubmit() {
         <Transition :name="wizard.direction.value === 'forward' ? 'step-forward' : 'step-backward'" mode="out-in">
           <div :key="wizard.currentStep.value.id" class="flex items-start gap-3">
             <span class="w-10 h-10 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-300 flex items-center justify-center flex-shrink-0">
-              <Icon :icon="wizard.currentStep.value.icon" class="w-5 h-5" />
+              <Icon :name="wizard.currentStep.value.icon" class="w-5 h-5" />
             </span>
             <div>
-              <h2 class="text-lg sm:text-xl font-bold text-dark-600 dark:text-white">
+              <h2 class="text-lg sm:text-xl font-bold text-muted-800 dark:text-white">
                 {{ wizard.currentStep.value.title }}
               </h2>
               <p class="text-sm text-muted-500 dark:text-muted-400 mt-0.5">
@@ -112,7 +112,7 @@ function confirmSubmit() {
           v-if="wizard.showErrors.value && wizard.currentErrors.value.length"
           class="mx-6 sm:mx-8 mt-4 flex items-center gap-2 rounded-xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-4 py-3 text-sm text-red-600 dark:text-red-300"
         >
-          <Icon icon="lucide:alert-triangle" class="w-4 h-4 flex-shrink-0" />
+          <Icon name="lucide:alert-triangle" class="w-4 h-4 flex-shrink-0" />
           لطفاً به {{ wizard.currentErrors.value.length }} سؤال الزامی باقی‌مانده در این مرحله پاسخ دهید.
         </div>
       </Transition>
@@ -152,7 +152,7 @@ function confirmSubmit() {
           @click="wizard.prev"
         >
           <span class="flex items-center gap-2">
-            <Icon icon="lucide:arrow-right" class="w-4 h-4" />
+            <Icon name="lucide:arrow-right" class="w-4 h-4" />
             مرحله قبل
           </span>
         </BaseButton>
@@ -169,7 +169,7 @@ function confirmSubmit() {
         >
           <span class="flex items-center gap-2">
             {{ wizard.isLast.value ? 'ثبت نهایی نظرسنجی' : 'مرحله بعد' }}
-            <Icon :icon="wizard.isLast.value ? 'lucide:send' : 'lucide:arrow-left'" class="w-4 h-4" />
+            <Icon :name="wizard.isLast.value ? 'lucide:send' : 'lucide:arrow-left'" class="w-4 h-4" />
           </span>
         </BaseButton>
       </div>

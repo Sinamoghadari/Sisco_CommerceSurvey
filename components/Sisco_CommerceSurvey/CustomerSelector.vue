@@ -45,10 +45,10 @@ function quickStart(g: CustomerGroup) {
       <div class="relative px-8 py-7 border-b border-muted-200 dark:border-muted-800 bg-gradient-to-l from-primary-50/70 to-transparent dark:from-primary-900/20">
         <div class="flex items-center gap-4">
           <div class="w-12 h-12 rounded-xl bg-primary-500 text-white flex items-center justify-center shadow-lg shadow-primary-500/30 flex-shrink-0">
-            <Icon icon="lucide:sliders-horizontal" class="w-6 h-6" />
+            <Icon name="lucide:sliders-horizontal" class="w-6 h-6" />
           </div>
           <div>
-            <h2 class="text-lg font-bold text-dark-600 dark:text-white">انتخاب پارامترهای نظرسنجی</h2>
+            <h2 class="text-lg font-bold text-muted-800 dark:text-white">انتخاب پارامترهای نظرسنجی</h2>
             <p class="text-sm text-muted-500 dark:text-muted-400 mt-1">
               لطفاً گروه و نوع مشتری را مشخص کنید تا پرسشنامه‌ی متناسب بارگذاری شود.
             </p>
@@ -84,14 +84,14 @@ function quickStart(g: CustomerGroup) {
               <span class="block text-xs text-muted-500 dark:text-muted-400 mt-1 leading-5">{{ opt.description }}</span>
             </span>
             <span class="option-card__check">
-              <Icon icon="lucide:check" class="w-3.5 h-3.5" />
+              <Icon name="lucide:check" class="w-3.5 h-3.5" />
             </span>
           </button>
         </div>
 
         <Transition name="slide">
           <p v-if="groupError" class="flex items-center gap-1.5 text-xs text-red-500 mt-3">
-            <Icon icon="lucide:alert-circle" class="w-4 h-4" />
+            <Icon name="lucide:alert-circle" class="w-4 h-4" />
             انتخاب گروه مشتری الزامی است.
           </p>
         </Transition>
@@ -118,21 +118,21 @@ function quickStart(g: CustomerGroup) {
             @click="type = opt.value"
           >
             <span class="option-card__icon">
-              <Icon :icon="opt.icon" class="w-7 h-7" />
+              <Icon :name="opt.icon" class="w-7 h-7" />
             </span>
             <span class="flex-1 text-right">
               <span class="block text-base font-bold">{{ opt.label }}</span>
               <span class="block text-xs text-muted-500 dark:text-muted-400 mt-1 leading-5">{{ opt.description }}</span>
             </span>
             <span class="option-card__check">
-              <Icon icon="lucide:check" class="w-3.5 h-3.5" />
+              <Icon name="lucide:check" class="w-3.5 h-3.5" />
             </span>
           </button>
         </div>
 
         <Transition name="slide">
           <p v-if="typeError" class="flex items-center gap-1.5 text-xs text-red-500 mt-3">
-            <Icon icon="lucide:alert-circle" class="w-4 h-4" />
+            <Icon name="lucide:alert-circle" class="w-4 h-4" />
             انتخاب نوع مشتری الزامی است.
           </p>
         </Transition>
@@ -161,7 +161,7 @@ function quickStart(g: CustomerGroup) {
           >
             <span class="flex items-center gap-2">
               تایید و شروع نظرسنجی
-              <Icon icon="lucide:arrow-left" class="w-5 h-5" />
+              <Icon name="lucide:arrow-left" class="w-5 h-5" />
             </span>
           </BaseButton>
         </div>
@@ -173,7 +173,7 @@ function quickStart(g: CustomerGroup) {
 <style scoped>
 .option-card {
   @apply relative flex items-center gap-4 p-4 rounded-2xl border-2 text-right transition-all duration-300
-    bg-white dark:bg-slate-900 border-muted-200 dark:border-muted-700 text-dark-600 dark:text-white
+    bg-white dark:bg-slate-900 border-muted-200 dark:border-muted-700 text-muted-800 dark:text-white
     hover:border-primary-300 hover:shadow-md hover:-translate-y-0.5
     focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-500/30;
 }

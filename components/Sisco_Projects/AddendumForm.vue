@@ -38,6 +38,8 @@ const props = withDefaults(
     idPrefix?: string
     /** در ویرایش قرارداد، الحاقیه‌ها همیشه «دارد» هستند و این انتخاب پنهان می‌شود */
     hideHasAddendum?: boolean
+    /** مقدار پیش‌فرض «آیا الحاقیه دارد؟» در حالت‌های چندآیتمی */
+    defaultHasAddendum?: string
   }>(),
   {
     initial: null,
@@ -45,6 +47,7 @@ const props = withDefaults(
     hideActions: false,
     idPrefix: 'sisco-addendum',
     hideHasAddendum: false,
+    defaultHasAddendum: '',
   },
 )
 
@@ -54,17 +57,34 @@ const emit = defineEmits<{
   (e: 'previous'): void
 }>()
 
-function toDraft(): AddendumDraft {
-  const saved = props.initial
+function emptyDraft(keepHasAddendum = false): AddendumDraft {
   return {
-    hasAddendum: saved?.hasAddendum ?? (props.hideHasAddendum ? 'دارد' : ''),
-    addendumIndex: saved?.addendumIndex ?? null,
-    addendumCode: saved?.addendumCode ?? '',
-    addendumType: saved?.addendumType ?? '',
-    newAmountIRR: saved?.newAmountIRR ?? null,
-    newAmountForeign: saved?.newAmountForeign ?? null,
-    currencyUnit: saved?.currencyUnit ?? null,
-    newContractDate: isoToDate(saved?.newContractDate),
+    hasAddendum: keepHasAddendum
+      ? 'دارد'
+      : (props.hideHasAddendum ? 'دارد' : props.defaultHasAddendum),
+    addendumIndex: null,
+    addendumCode: '',
+    addendumType: '',
+    newAmountIRR: null,
+    newAmountForeign: null,
+    currencyUnit: null,
+    newContractDate: null,
+  }
+}
+
+function toDraft(saved: AddendumPayload | null = props.initial): AddendumDraft {
+  if (!saved) {
+    return emptyDraft(false)
+  }
+  return {
+    hasAddendum: saved.hasAddendum ?? (props.hideHasAddendum ? 'دارد' : props.defaultHasAddendum),
+    addendumIndex: saved.addendumIndex ?? null,
+    addendumCode: saved.addendumCode ?? '',
+    addendumType: saved.addendumType ?? '',
+    newAmountIRR: saved.newAmountIRR ?? null,
+    newAmountForeign: saved.newAmountForeign ?? null,
+    currencyUnit: saved.currencyUnit ?? null,
+    newContractDate: isoToDate(saved.newContractDate),
   }
 }
 
@@ -202,9 +222,9 @@ function handleSubmit() {
   emit('submit', buildPayload())
 }
 
-function reset() {
+function reset(options: { keepHasAddendum?: boolean } = {}) {
   suppressDirty.value = true
-  Object.assign(form, toDraft())
+  Object.assign(form, emptyDraft(Boolean(options.keepHasAddendum)))
   attempted.value = false
   Object.keys(touched).forEach((key) => {
     touched[key as keyof typeof touched] = false
@@ -214,7 +234,20 @@ function reset() {
   })
 }
 
-defineExpose({ reset, validate, getPayload: buildPayload })
+/** پرکردن فرم با یک آیتم موجود (برای ویرایش ردیف) */
+function setPayload(payload: AddendumPayload) {
+  suppressDirty.value = true
+  Object.assign(form, toDraft(payload))
+  attempted.value = false
+  Object.keys(touched).forEach((key) => {
+    touched[key as keyof typeof touched] = false
+  })
+  nextTick(() => {
+    suppressDirty.value = false
+  })
+}
+
+defineExpose({ reset, validate, getPayload: buildPayload, setPayload })
 
 watch(form, () => {
   if (ready.value && !suppressDirty.value) {
@@ -336,7 +369,7 @@ onMounted(async () => {
                   :id="ids.type(index)"
                   v-model="form.addendumType"
                   type="radio"
-                  name="sisco-addendum-type"
+                  :name="`${props.idPrefix}-addendum-type`"
                   :value="type"
                   class="h-4 w-4 accent-slate-900"
                   @change="touched.addendumType = true"

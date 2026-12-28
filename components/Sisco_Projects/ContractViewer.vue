@@ -112,8 +112,11 @@ async function onEditConfirm() {
       allowOutsideClick: true,
     })
   }
-  catch {
-    saveError.value = 'ذخیره‌ی ویرایش با خطا روبرو شد. تغییرات شما حفظ شده است؛ لطفاً دوباره تلاش کنید.'
+  catch (err: unknown) {
+    const fetchErr = err as { data?: { detail?: string }, message?: string }
+    saveError.value = fetchErr?.data?.detail
+      ?? fetchErr?.message
+      ?? 'ذخیره‌ی ویرایش با خطا روبرو شد. تغییرات شما حفظ شده است؛ لطفاً دوباره تلاش کنید.'
     editConfirmOpen.value = false
   }
   finally {

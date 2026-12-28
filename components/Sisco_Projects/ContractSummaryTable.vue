@@ -4,22 +4,36 @@ import { formatThousands } from '~/composables/Sisco_Projects/useCurrencyFormatt
 import {
   formatDurationText,
   formatJalaliDate,
-  type AddendumPayload,
+  formatJalaliText,
   type InitialContractPayload,
-  type ReplanPayload,
+  type NestedAddendum,
+  type NestedReplan,
 } from '~/composables/Sisco_Projects/useContractStore'
 
 /** جدول خلاصه‌ی مراحل تکمیل‌شده‌ی «تعریف قرارداد» (فقط نمایش) */
-const props = defineProps<{
-  initial: InitialContractPayload | null
-  addendum: AddendumPayload | null
-  replan: ReplanPayload | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    initial: InitialContractPayload | null
+    addenda?: NestedAddendum[]
+    replans?: NestedReplan[]
+  }>(),
+  {
+    addenda: () => [],
+    replans: () => [],
+  },
+)
 
 interface SummaryRow {
   key: string
   title: string
   details: Array<{ label: string, value: string }>
+}
+
+function formatAmount(value: number | null | undefined): string {
+  if (value === null || value === undefined) {
+    return '-'
+  }
+  return formatThousands(value) || '0'
 }
 
 const rows = computed<SummaryRow[]>(() => {
@@ -32,12 +46,12 @@ const rows = computed<SummaryRow[]>(() => {
       { label: 'نام قرارداد', value: item.contractName || '-' },
       { label: 'نام شرکت', value: item.companyName || '-' },
       { label: 'مدت اولیه قرارداد', value: formatDurationText(item.initialDurationMonths, item.initialDurationDays) },
-      { label: 'مبلغ ریالی', value: item.amountIRR === null ? '-' : formatThousands(item.amountIRR) },
+      { label: 'مبلغ ریالی', value: formatAmount(item.amountIRR) },
     ]
     if (item.amountForeign !== null) {
       details.push({
         label: 'مبلغ ارزی',
-        value: `${formatThousands(item.amountForeign)} ${item.currencyUnit ?? ''}`.trim(),
+        value: `${formatAmount(item.amountForeign)} ${item.currencyUnit ?? ''}`.trim(),
       })
     }
     details.push({ label: 'تاریخ شروع', value: formatJalaliDate(item.startDate) })
@@ -46,53 +60,54 @@ const rows = computed<SummaryRow[]>(() => {
     result.push({ key: 'initial', title: 'قرارداد اولیه', details })
   }
 
-  if (props.addendum) {
-    const item = props.addendum
+  props.addenda.forEach((item, index) => {
     const details: Array<{ label: string, value: string }> = [
-      { label: 'آیا الحاقیه دارد', value: item.hasAddendum },
+      { label: 'الحاقیه شماره', value: item.addendumNumber.toLocaleString('fa-IR') },
+      { label: 'شماره الحاقیه', value: item.addendumCode || '-' },
+      { label: 'نوع الحاقیه', value: item.addendumType || '-' },
     ]
 
-    if (item.hasAddendum === 'دارد') {
-      details.push({ label: 'شماره الحاقیه', value: item.addendumIndex === null ? '-' : `#${item.addendumIndex}` })
-      details.push({ label: 'کد الحاقیه', value: item.addendumCode || '-' })
-      details.push({ label: 'نوع الحاقیه', value: item.addendumType || '-' })
-
-      if (item.addendumType === 'ریالی' || item.addendumType === 'ریالی-زمانی') {
+    if (item.addendumType === 'ریالی' || item.addendumType === 'ریالی-زمانی') {
+      details.push({
+        label: 'مبلغ ریالی جدید',
+        value: formatAmount(item.details.newAmountIRR),
+      })
+      if ((item.details.newAmountForeign ?? 0) > 0) {
         details.push({
-          label: 'مبلغ ریالی جدید',
-          value: item.newAmountIRR === null ? '-' : formatThousands(item.newAmountIRR),
+          label: 'مبلغ ارزی جدید',
+          value: `${formatAmount(item.details.newAmountForeign)} ${item.details.currencyUnit ?? ''}`.trim(),
         })
-        if (item.newAmountForeign !== null && item.newAmountForeign > 0) {
-          details.push({
-            label: 'مبلغ ارزی جدید',
-            value: `${formatThousands(item.newAmountForeign)} ${item.currencyUnit ?? ''}`.trim(),
-          })
-        }
-      }
-      if (item.addendumType === 'زمانی' || item.addendumType === 'ریالی-زمانی') {
-        details.push({ label: 'تاریخ جدید قرارداد', value: formatJalaliDate(item.newContractDate) })
       }
     }
+    if (item.addendumType === 'زمانی' || item.addendumType === 'ریالی-زمانی') {
+      details.push({ label: 'تاریخ جدید قرارداد', value: formatJalaliText(item.details.newContractDate) })
+    }
 
-    result.push({ key: 'addendum', title: 'الحاقیه', details })
-  }
+    result.push({
+      key: `addendum-${index}`,
+      title: `الحاقیه ${item.addendumNumber.toLocaleString('fa-IR')}`,
+      details,
+    })
+  })
 
-  if (props.replan) {
-    const item = props.replan
+  props.replans.forEach((item, index) => {
     const details: Array<{ label: string, value: string }> = [
-      { label: 'آیا replan شده است', value: item.hasReplan },
+      { label: 'مربوط به الحاقیه', value: item.isRelatedToAddendum ? 'بله' : 'خیر' },
     ]
-
-    if (item.hasReplan === 'بله') {
-      details.push({ label: 'مربوط به الحاقیه', value: item.relatedToAddendum ?? '-' })
-      if (item.relatedToAddendum === 'بله' && item.relatedAddendumNumber !== null) {
-        details.push({ label: 'شماره الحاقیه', value: `#${item.relatedAddendumNumber}` })
-      }
-      details.push({ label: 'تاریخ replan', value: formatJalaliDate(item.replanDate) })
+    if (item.isRelatedToAddendum && item.relatedAddendumNumber !== null) {
+      details.push({
+        label: 'شماره الحاقیه',
+        value: (item.relatedAddendumNumber ?? 0).toLocaleString('fa-IR'),
+      })
     }
+    details.push({ label: 'تاریخ replan', value: formatJalaliText(item.replanDate) })
 
-    result.push({ key: 'replan', title: 'replan', details })
-  }
+    result.push({
+      key: `replan-${index}`,
+      title: `replan ${(index + 1).toLocaleString('fa-IR')}`,
+      details,
+    })
+  })
 
   return result
 })

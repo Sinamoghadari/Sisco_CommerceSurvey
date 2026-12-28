@@ -31,6 +31,8 @@ const props = withDefaults(
     hideActions?: boolean
     /** پیشوند شناسه‌ها تا چند نمونه از فرم کنار هم قابل استفاده باشند */
     idPrefix?: string
+    /** مقدار پیش‌فرض «آیا برنامه replan شده است؟» در حالت چندآیتمی */
+    defaultHasReplan?: string
   }>(),
   {
     initial: null,
@@ -38,6 +40,7 @@ const props = withDefaults(
     availableAddendums: () => [],
     hideActions: false,
     idPrefix: 'sisco-replan',
+    defaultHasReplan: '',
   },
 )
 
@@ -47,13 +50,24 @@ const emit = defineEmits<{
   (e: 'previous'): void
 }>()
 
-function toDraft(): ReplanDraft {
-  const saved = props.initial
+function emptyDraft(keepHasReplan = false): ReplanDraft {
   return {
-    hasReplan: saved?.hasReplan ?? '',
-    relatedToAddendum: saved?.relatedToAddendum ?? '',
-    relatedAddendumNumber: saved?.relatedAddendumNumber ?? null,
-    replanDate: isoToDate(saved?.replanDate),
+    hasReplan: keepHasReplan ? 'بله' : props.defaultHasReplan,
+    relatedToAddendum: '',
+    relatedAddendumNumber: null,
+    replanDate: null,
+  }
+}
+
+function toDraft(saved: ReplanPayload | null = props.initial): ReplanDraft {
+  if (!saved) {
+    return emptyDraft(false)
+  }
+  return {
+    hasReplan: saved.hasReplan ?? props.defaultHasReplan,
+    relatedToAddendum: saved.relatedToAddendum ?? '',
+    relatedAddendumNumber: saved.relatedAddendumNumber ?? null,
+    replanDate: isoToDate(saved.replanDate),
   }
 }
 
@@ -189,9 +203,9 @@ function handleSubmit() {
   emit('submit', buildPayload())
 }
 
-function reset() {
+function reset(options: { keepHasReplan?: boolean } = {}) {
   suppressDirty.value = true
-  Object.assign(form, toDraft())
+  Object.assign(form, emptyDraft(Boolean(options.keepHasReplan)))
   attempted.value = false
   Object.keys(touched).forEach((key) => {
     touched[key as keyof typeof touched] = false
@@ -201,7 +215,20 @@ function reset() {
   })
 }
 
-defineExpose({ reset, validate, getPayload: buildPayload })
+/** پرکردن فرم با یک آیتم موجود (برای ویرایش ردیف) */
+function setPayload(payload: ReplanPayload) {
+  suppressDirty.value = true
+  Object.assign(form, toDraft(payload))
+  attempted.value = false
+  Object.keys(touched).forEach((key) => {
+    touched[key as keyof typeof touched] = false
+  })
+  nextTick(() => {
+    suppressDirty.value = false
+  })
+}
+
+defineExpose({ reset, validate, getPayload: buildPayload, setPayload })
 
 watch(form, () => {
   if (ready.value && !suppressDirty.value) {

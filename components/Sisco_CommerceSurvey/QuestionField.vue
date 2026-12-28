@@ -100,7 +100,7 @@ function update(v: AnswerValue) {
     <!-- پیام خطا -->
     <Transition name="slide">
       <p v-if="invalid" class="flex items-center gap-1.5 text-xs text-red-500 mt-3">
-        <Icon icon="lucide:alert-circle" class="w-4 h-4" />
+        <Icon name="lucide:alert-circle" class="w-4 h-4" />
         پاسخ به این سؤال الزامی است.
       </p>
     </Transition>

@@ -297,6 +297,10 @@ function onSubmit() {
 
   const entity: ContractEntity = {
     contractNumber: initialPayload.contractNumber,
+    contractName: initialPayload.contractName,
+    companyName: initialPayload.companyName,
+    initialDurationMonths: initialPayload.initialDurationMonths,
+    initialDurationDays: initialPayload.initialDurationDays,
     initialAmountIRR: initialPayload.amountIRR,
     foreignCurrency: initialPayload.amountForeign,
     currencyUnit: initialPayload.currencyUnit,

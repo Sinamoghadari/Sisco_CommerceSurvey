@@ -476,7 +476,7 @@ const resetForm = () => {
         </div>
 
         <div class="px-8 py-6 border-b border-muted-200 dark:border-muted-800">
-          <h3 class="text-lg font-bold text-dark-600 dark:text-white mb-6">
+          <h3 class="text-lg font-bold text-muted-800 dark:text-white mb-6">
             مشخصات گروه تحقیق
           </h3>
           

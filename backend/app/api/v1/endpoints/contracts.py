@@ -37,8 +37,13 @@ AMOUNT_COLUMNS = [
 DATE_RE = re.compile(r"^\d{4}/\d{2}/\d{2}$")
 
 
-def _contract_exists(contract_number: str) -> bool:
-    return any(item.get("contractNumber") == contract_number for item in _contracts_store)
+def _contract_exists(contract_number: str, exclude_contract_number: Optional[str] = None) -> bool:
+    normalized = contract_number.strip()
+    return any(
+        item.get("contractNumber") == normalized
+        and (exclude_contract_number is None or item.get("contractNumber") != exclude_contract_number)
+        for item in _contracts_store
+    )
 
 
 def _validate_addenda_uniqueness(payload: ContractEntity, exclude_contract_number: Optional[str] = None) -> None:
@@ -49,7 +54,10 @@ def _validate_addenda_uniqueness(payload: ContractEntity, exclude_contract_numbe
         if item.addendumNumber in seen_seq:
             raise HTTPException(
                 status_code=400,
-                detail=f"الحاقیه شماره {item.addendumNumber} در این قرارداد تکراری است.",
+                detail=(
+                    f"شماره الحاقیه تکراری است: الحاقیه شماره {item.addendumNumber} "
+                    "قبلاً در این قرارداد ثبت شده است."
+                ),
             )
         seen_seq.add(item.addendumNumber)
 
@@ -58,7 +66,7 @@ def _validate_addenda_uniqueness(payload: ContractEntity, exclude_contract_numbe
             if code in seen_codes:
                 raise HTTPException(
                     status_code=409,
-                    detail=f'شماره الحاقیه "{code}" در این قرارداد تکراری است.',
+                    detail=f'شماره الحاقیه تکراری است: کد "{code}" قبلاً در این قرارداد ثبت شده است.',
                 )
             seen_codes.add(code)
 
@@ -70,7 +78,10 @@ def _validate_addenda_uniqueness(payload: ContractEntity, exclude_contract_numbe
                     if str(ex_add.get("addendumCode", "")).strip() == code:
                         raise HTTPException(
                             status_code=409,
-                            detail=f'شماره الحاقیه "{code}" قبلاً در قرارداد "{existing_num}" ثبت شده است.',
+                            detail=(
+                                f'شماره الحاقیه تکراری است: کد "{code}" '
+                                f'قبلاً در قرارداد "{existing_num}" ثبت شده است.'
+                            ),
                         )
 
 
@@ -135,11 +146,18 @@ async def create_contract(payload: ContractEntity):
 
 @router.put("/{contract_number}", summary="ویرایش قرارداد موجود")
 async def update_contract(contract_number: str, payload: ContractEntity):
+    payload_number = payload.contractNumber.strip()
+    if payload_number != contract_number and _contract_exists(payload_number):
+        raise HTTPException(
+            status_code=409,
+            detail="این شماره قرارداد قبلا ثبت شده است",
+        )
     _validate_addenda_uniqueness(payload, exclude_contract_number=contract_number)
     now = datetime.now(timezone.utc).isoformat()
     for idx, existing in enumerate(_contracts_store):
         if existing.get("contractNumber") == contract_number:
             data = payload.model_dump()
+            data["contractNumber"] = payload_number
             data["createdAt"] = existing.get("createdAt") or now
             data["updatedAt"] = now
             _contracts_store[idx] = data

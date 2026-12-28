@@ -49,14 +49,14 @@ const emit = defineEmits<{ (e: 'select', index: number): void }>()
           :aria-current="status(i) === 'active' ? 'step' : undefined"
           @click="emit('select', i)"
         >
-          <Icon v-if="status(i) === 'done'" icon="lucide:check" class="w-5 h-5" />
-          <Icon v-else-if="status(i) === 'error'" icon="lucide:alert-triangle" class="w-4 h-4" />
-          <Icon v-else :icon="step.icon" class="w-5 h-5" />
+          <Icon v-if="status(i) === 'done'" name="lucide:check" class="w-5 h-5" />
+          <Icon v-else-if="status(i) === 'error'" name="lucide:alert-triangle" class="w-4 h-4" />
+          <Icon v-else :name="step.icon" class="w-5 h-5" />
         </button>
 
         <span
           class="mt-2.5 text-[11px] lg:text-xs font-bold transition-colors leading-5 px-1"
-          :class="status(i) === 'active' ? 'text-primary-600 dark:text-primary-400' : status(i) === 'pending' ? 'text-muted-400' : 'text-dark-600 dark:text-muted-200'"
+          :class="status(i) === 'active' ? 'text-primary-600 dark:text-primary-400' : status(i) === 'pending' ? 'text-muted-400' : 'text-muted-800 dark:text-muted-200'"
         >
           {{ step.title }}
         </span>
@@ -69,10 +69,10 @@ const emit = defineEmits<{ (e: 'select', index: number): void }>()
       <div class="flex items-center justify-between mb-2">
         <div class="flex items-center gap-2">
           <span class="w-8 h-8 rounded-full bg-primary-500 text-white flex items-center justify-center">
-            <Icon :icon="steps[currentIndex]?.icon" class="w-4 h-4" />
+            <Icon :name="steps[currentIndex]?.icon" class="w-4 h-4" />
           </span>
           <div>
-            <p class="text-sm font-bold text-dark-600 dark:text-white">{{ steps[currentIndex]?.title }}</p>
+            <p class="text-sm font-bold text-muted-800 dark:text-white">{{ steps[currentIndex]?.title }}</p>
             <p class="text-[11px] text-muted-400">مرحله {{ currentIndex + 1 }} از {{ steps.length }}</p>
           </div>
         </div>
