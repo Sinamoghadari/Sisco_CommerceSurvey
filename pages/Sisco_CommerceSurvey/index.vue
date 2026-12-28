@@ -8,7 +8,6 @@ import SurveyComplete from '~/components/Sisco_CommerceSurvey/SurveyComplete.vue
 
 // تنظیمات متای صفحه
 definePageMeta({
-  layout: 'sisco-commerce-survey',
   title: 'نظرسنجی مشتریان امور بازرگانی'
 })
 

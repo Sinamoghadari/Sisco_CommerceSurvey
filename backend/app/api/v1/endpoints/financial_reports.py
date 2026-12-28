@@ -54,6 +54,41 @@ def _is_empty(val: Any) -> bool:
     return False
 
 
+<<<<<<< HEAD
+=======
+def _normalize_text(text: Any) -> str:
+    if text is None or (isinstance(text, float) and pd.isna(text)):
+        return ""
+    s = str(text)
+    s = (
+        s.replace("ي", "ی")
+        .replace("ك", "ک")
+        .replace("\u200c", " ")
+        .replace("ـ", "")
+    )
+    s = re.sub(r"[\r\n\t]+", " ", s)
+    s = re.sub(r"\s+", " ", s)
+    return s.strip()
+
+
+def _find_header_row_and_load(raw: bytes, engine: str) -> pd.DataFrame:
+    excel_file = pd.ExcelFile(io.BytesIO(raw), engine=engine)
+    anchor_keywords = ["شماره قرارداد", "تاریخ گزارش", "وضعیت قرارداد"]
+
+    for sheet_name in excel_file.sheet_names:
+        df_raw = excel_file.parse(sheet_name=sheet_name, header=None, nrows=10)
+        if df_raw.empty:
+            continue
+        for idx, row in df_raw.iterrows():
+            row_values = [_normalize_text(val) for val in row.values if pd.notna(val)]
+            matched = sum(any(anchor in val for val in row_values) for anchor in anchor_keywords)
+            if matched >= 2:
+                return excel_file.parse(sheet_name=sheet_name, header=int(idx), dtype=object)
+
+    return excel_file.parse(sheet_name=excel_file.sheet_names[0], header=0, dtype=object)
+
+
+>>>>>>> cff6bcb151a52ddadc104849b300d1a18110ee4b
 async def _parse_and_validate_financial_excel(file: UploadFile) -> List[dict]:
     filename = (file.filename or "").lower()
     if not (filename.endswith(".xlsx") or filename.endswith(".xls")):
@@ -65,6 +100,7 @@ async def _parse_and_validate_financial_excel(file: UploadFile) -> List[dict]:
 
     engine = "openpyxl" if filename.endswith(".xlsx") else "xlrd"
     try:
+<<<<<<< HEAD
         df = pd.read_excel(io.BytesIO(raw), engine=engine, dtype=object)
     except Exception:
         raise HTTPException(status_code=400, detail="فایل آپلودشده باید با فرمت اکسل باشد.")
@@ -86,6 +122,47 @@ async def _parse_and_validate_financial_excel(file: UploadFile) -> List[dict]:
     # Rename matched normalized headers to exact REQUIRED_FINANCIAL_COLUMNS and drop extra columns
     rename_map = {norm_to_actual[_norm_ws(c)]: c for c in REQUIRED_FINANCIAL_COLUMNS}
     df = df.rename(columns=rename_map)[REQUIRED_FINANCIAL_COLUMNS]
+=======
+        df = _find_header_row_and_load(raw, engine)
+    except Exception:
+        raise HTTPException(status_code=400, detail="فایل آپلودشده باید با فرمت اکسل باشد.")
+
+    actual_raw = [str(c) for c in df.columns.tolist()]
+    norm_to_actual = {_normalize_text(c): c for c in actual_raw}
+
+    # Fuzzy + normalized header mapping
+    complex_col = REQUIRED_NOT_NULL_STRINGS[-1]
+    rename_map: dict[str, str] = {}
+    for expected in REQUIRED_FINANCIAL_COLUMNS:
+        norm_exp = _normalize_text(expected)
+        if norm_exp in norm_to_actual:
+            rename_map[norm_to_actual[norm_exp]] = expected
+        elif expected == complex_col:
+            for norm_act, orig_act in norm_to_actual.items():
+                if norm_act.startswith("وضعیت مالی پروژه نسبت به آخرین صورت وضعیت") or (
+                    "مبلغ مستهلک شده پیش پرداخت" in norm_act and norm_act != "مبلغ مستهلک شده پیش پرداخت"
+                ):
+                    rename_map[orig_act] = expected
+                    break
+
+    matched_targets = set(rename_map.values())
+    missing_mandatory = [c for c in REQUIRED_NOT_NULL_STRINGS if c not in matched_targets]
+    if missing_mandatory:
+        logger.warning(f"Extracted headers: {actual_raw}")
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": f"ستون‌های اجباری زیر در فایل اکسل یافت نشدند: {'، '.join(missing_mandatory)}",
+                "missing_columns": missing_mandatory,
+            },
+        )
+
+    df = df.rename(columns=rename_map)
+    for opt_col in [DATE_COL, "وضعیت", FLOAT_COL, "توضیحات"]:
+        if opt_col not in df.columns:
+            df[opt_col] = None
+    df = df[REQUIRED_FINANCIAL_COLUMNS]
+>>>>>>> cff6bcb151a52ddadc104849b300d1a18110ee4b
 
     errors: List[dict] = []
     parsed_rows: List[dict] = []
