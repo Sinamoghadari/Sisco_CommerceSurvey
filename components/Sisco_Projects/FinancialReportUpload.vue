@@ -271,6 +271,7 @@ onMounted(() => {
       <table class="min-w-full divide-y divide-slate-200 text-right text-xs dark:divide-slate-700">
         <thead class="bg-slate-50 dark:bg-slate-800/60">
           <tr>
+            <th class="px-3 py-2 font-bold">تاریخ گزارش</th>
             <th class="px-3 py-2 font-bold">شماره قرارداد</th>
             <th class="px-3 py-2 font-bold">وضعیت قرارداد</th>
             <th class="px-3 py-2 font-bold">مبلغ پیش پرداخت</th>
@@ -280,6 +281,7 @@ onMounted(() => {
         </thead>
         <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
           <tr v-for="(rep, idx) in reports" :key="idx">
+            <td class="px-3 py-2">{{ rep['تاریخ گزارش'] }}</td>
             <td class="px-3 py-2">{{ rep['شماره قرارداد'] }}</td>
             <td class="px-3 py-2">{{ rep['وضعیت قرارداد'] }}</td>
             <td class="px-3 py-2">{{ rep['مبلغ پیش پرداخت'] }}</td>
