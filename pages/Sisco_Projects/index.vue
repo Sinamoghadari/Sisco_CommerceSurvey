@@ -2,6 +2,7 @@
 import { nextTick, ref } from 'vue'
 import ContractDefinition from '~/components/Sisco_Projects/ContractDefinition.vue'
 import ContractViewer from '~/components/Sisco_Projects/ContractViewer.vue'
+import FinancialReportUpload from '~/components/Sisco_Projects/FinancialReportUpload.vue'
 import ReportConfirmationModal from '~/components/Sisco_Projects/ReportConfirmationModal.vue'
 import ReportSectionTabs from '~/components/Sisco_Projects/ReportSectionTabs.vue'
 import ReportUploadForm from '~/components/Sisco_Projects/ReportUploadForm.vue'
