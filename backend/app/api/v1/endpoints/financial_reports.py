@@ -25,12 +25,6 @@ REPORT_DATE_COL = "تاریخ گزارش"
 DATE_COL = "تاریخ آخرین مبلغ پرداخت شده"
 FLOAT_COL = "درصد پیشرفت کار مطابق آخرین صورت وضعیت تایید شده"
 FINANCIAL_STATUS_COL = (
-    "وضعیت مالی پروژه نسبت به آخرین صورت وضعیت‌ تایید شده "
-    "←(مبلغ صورت وضعیت - مبلغ مستهلک شده پیش پرداخت - مبلغ پرداخت شده تجمعی)"
-)
-
-REQUIRED_FINANCIAL_COLUMNS = [
-    REPORT_DATE_COL,
     "وضعیت مالی پروژه نسبت به آخرین صورت وضعیت‌ تایید شده = "
     "(مبلغ صورت وضعیت - مبلغ پرداخت شده تجمعی)"
 )
@@ -303,15 +297,9 @@ def _resolve_header_mapping(
     for canonical in remaining_canonicals:
         expected = expected_norms[canonical]
         for entry in remaining_entries:
-<<<<<<< HEAD
-            score = SequenceMatcher(None, expected, entry["norm"]).ratio()
-            if score >= FUZZY_MATCH_THRESHOLD:
-                candidates.append((canonical, entry, score))
-=======
             # Exact normalized matching only (fuzzy matching disabled)
             if False:
                 candidates.append((canonical, entry, 1.0))
->>>>>>> 7dc5d444dd4e2f781c501760ed3b494b09c7ea09
 
     by_entry_column: Dict[str, List[Tuple[str, float]]] = defaultdict(list)
     by_canonical: Dict[str, List[Tuple[dict, float]]] = defaultdict(list)
@@ -712,23 +700,7 @@ async def download_financial_template():
             "Content-Disposition": 'attachment; filename="financial_reports_template.xlsx"'
         },
     )
-@router.post("/preview-excel", summary="پیش‌نمایش و اعتبارسنجی فایل اکسل گزارش مالی")
-async def preview_financial_excel(file: UploadFile = File(...)):
-    rows = await _parse_and_validate_financial_excel(file)
-    total = len(rows)
-    if total <= 6:
-        head_rows = rows
-        tail_rows = []
-        omitted = 0
-    else:
-        head_rows = rows[:3]
-        tail_rows = rows[-3:]
-        omitted = total - 6
 
-    return {
-        "ok": True,
-        "total_rows": total,
-        "columns": REQUIRED_FINANCIAL_COLUMNS,
 
 def _validate_report_date(report_date: str) -> str:
     val = (report_date or "").strip()
@@ -771,12 +743,7 @@ async def preview_financial_excel(
 
 @router.post("/import-excel", summary="ثبت نهایی گزارش مالی از فایل اکسل")
 
-async def import_financial_excel(file: UploadFile = File(...)):
-    rows = await _parse_and_validate_financial_excel(file)
-    _financial_reports_store.extend(rows)
-    return {
-        "ok": True,
-        "imported_count": len(rows),
+@router.post("/import-excel", summary="ثبت نهایی گزارش مالی از فایل اکسل")
 async def import_financial_excel(
     file: UploadFile = File(...),
     report_date: str = Form(...),
