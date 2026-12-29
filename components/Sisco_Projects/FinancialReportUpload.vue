@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import JalaliDateInput from '~/components/Sisco_Projects/JalaliDateInput.vue'
 import { SECONDARY_BUTTON, YES_BUTTON } from '~/composables/Sisco_Projects/useButtonStyles'
-import { useContractStore } from '~/composables/Sisco_Projects/useContractStore'
+import { isoToJalali, toIsoDate, useContractStore } from '~/composables/Sisco_Projects/useContractStore'
 
 interface RowError {
   row: number
@@ -12,6 +13,7 @@ interface RowError {
 const store = useContractStore()
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const reportDate = ref<Date | null>(null)
 const selectedFile = ref<File | null>(null)
 const previewing = ref(false)
 const uploading = ref(false)
@@ -87,10 +89,18 @@ async function onFileChange(event: Event) {
     input.value = ''
     return
   }
+  const reportDateShamsi = isoToJalali(toIsoDate(reportDate.value))
+  if (!reportDateShamsi) {
+    errorMessage.value = 'لطفاً ابتدا تاریخ گزارش را مشخص کنید.'
+    selectedFile.value = null
+    input.value = ''
+    return
+  }
+
   selectedFile.value = file
   previewing.value = true
   try {
-    preview.value = await store.previewFinancialExcel(file)
+    preview.value = await store.previewFinancialExcel(file, reportDateShamsi)
   }
   catch (err: unknown) {
     const fetchErr = err as {
@@ -125,13 +135,19 @@ async function handleSubmit() {
   if (uploading.value || !selectedFile.value || !preview.value) {
     return
   }
+  const reportDateShamsi = isoToJalali(toIsoDate(reportDate.value))
+  if (!reportDateShamsi) {
+    errorMessage.value = 'لطفاً ابتدا تاریخ گزارش را مشخص کنید.'
+    return
+  }
   uploading.value = true
   errorMessage.value = ''
   try {
-    const res = await store.importFinancialExcel(selectedFile.value)
+    const res = await store.importFinancialExcel(selectedFile.value, reportDateShamsi)
     successMessage.value = `${res.imported_count.toLocaleString('fa-IR')} ردیف گزارش مالی با موفقیت ثبت شد.`
     selectedFile.value = null
     preview.value = null
+    reportDate.value = null
     if (fileInputRef.value) {
       fileInputRef.value.value = ''
     }
@@ -174,6 +190,16 @@ onMounted(() => {
           <Icon name="lucide:download" class="h-4 w-4" aria-hidden="true" />
           <span>{{ downloading ? 'در حال دانلود...' : 'دانلود نمونه فرم گزارش مالی' }}</span>
         </button>
+      </div>
+
+      <div class="mb-4 max-w-xs">
+        <JalaliDateInput
+          id="sisco-financial-report-date"
+          v-model="reportDate"
+          label="تاریخ گزارش"
+          required
+          placeholder="۱۴۰۵/۱۰/۰۸"
+        />
       </div>
 
       <div class="flex flex-wrap items-center gap-3">

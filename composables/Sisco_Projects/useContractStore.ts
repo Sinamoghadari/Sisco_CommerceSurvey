@@ -660,9 +660,10 @@ export function useContractStore() {
   }
 
   /** پیش‌نمایش و اعتبارسنجی فایل اکسل گزارش مالی */
-  async function previewFinancialExcel(file: File) {
+  async function previewFinancialExcel(file: File, reportDate: string) {
     const formData = new FormData()
     formData.append('file', file)
+    formData.append('report_date', reportDate)
     return await $fetch<{
       ok: boolean
       total_rows: number
@@ -677,9 +678,10 @@ export function useContractStore() {
   }
 
   /** ثبت نهایی گزارش مالی از فایل اکسل */
-  async function importFinancialExcel(file: File) {
+  async function importFinancialExcel(file: File, reportDate: string) {
     const formData = new FormData()
     formData.append('file', file)
+    formData.append('report_date', reportDate)
     return await $fetch<{ ok: boolean, imported_count: number }>(
       '/api/v1/financial-reports/import-excel',
       { method: 'POST', body: formData },
