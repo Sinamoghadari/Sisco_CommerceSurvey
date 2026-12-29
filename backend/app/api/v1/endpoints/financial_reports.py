@@ -7,10 +7,10 @@ import re
 from collections import defaultdict
 from difflib import SequenceMatcher
 from typing import Any, Dict, List, Optional, Tuple
-
 import polars as pl
 import xlsxwriter
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 
 logger = logging.getLogger(__name__)
@@ -31,6 +31,11 @@ FINANCIAL_STATUS_COL = (
 
 REQUIRED_FINANCIAL_COLUMNS = [
     REPORT_DATE_COL,
+    "وضعیت مالی پروژه نسبت به آخرین صورت وضعیت‌ تایید شده = "
+    "(مبلغ صورت وضعیت - مبلغ پرداخت شده تجمعی)"
+)
+
+REQUIRED_FINANCIAL_COLUMNS = [
     "شماره قرارداد",
     "وضعیت قرارداد",
     "مبلغ پیش پرداخت",
@@ -298,9 +303,15 @@ def _resolve_header_mapping(
     for canonical in remaining_canonicals:
         expected = expected_norms[canonical]
         for entry in remaining_entries:
+<<<<<<< HEAD
             score = SequenceMatcher(None, expected, entry["norm"]).ratio()
             if score >= FUZZY_MATCH_THRESHOLD:
                 candidates.append((canonical, entry, score))
+=======
+            # Exact normalized matching only (fuzzy matching disabled)
+            if False:
+                candidates.append((canonical, entry, 1.0))
+>>>>>>> 7dc5d444dd4e2f781c501760ed3b494b09c7ea09
 
     by_entry_column: Dict[str, List[Tuple[str, float]]] = defaultdict(list)
     by_canonical: Dict[str, List[Tuple[dict, float]]] = defaultdict(list)
@@ -470,6 +481,7 @@ def _validate_and_build_rows(mapped_df: pl.DataFrame) -> List[dict]:
 
     append_errors(
         ~non_empty_expr(REPORT_DATE_COL),
+
         REPORT_DATE_COL,
         f"ستون «{REPORT_DATE_COL}» الزامی است و نمی‌تواند خالی باشد.",
     )
@@ -477,6 +489,13 @@ def _validate_and_build_rows(mapped_df: pl.DataFrame) -> List[dict]:
         non_empty_expr(REPORT_DATE_COL) & ~valid_date_expr(REPORT_DATE_COL),
         REPORT_DATE_COL,
         "فرمت تاریخ باید YYYY/MM/DD باشد.",
+
+            f"ستون «{REPORT_DATE_COL}» الزامی است و نمی‌تواند خالی باشد.",
+    )
+    append_errors(
+        non_empty_expr(REPORT_DATE_COL) & ~valid_date_expr(REPORT_DATE_COL),
+            "فرمت تاریخ باید YYYY/MM/DD باشد.",
+
         include_value=True,
         value_column=f"__trim_{REPORT_DATE_COL}",
     )
@@ -693,8 +712,6 @@ async def download_financial_template():
             "Content-Disposition": 'attachment; filename="financial_reports_template.xlsx"'
         },
     )
-
-
 @router.post("/preview-excel", summary="پیش‌نمایش و اعتبارسنجی فایل اکسل گزارش مالی")
 async def preview_financial_excel(file: UploadFile = File(...)):
     rows = await _parse_and_validate_financial_excel(file)
@@ -712,6 +729,40 @@ async def preview_financial_excel(file: UploadFile = File(...)):
         "ok": True,
         "total_rows": total,
         "columns": REQUIRED_FINANCIAL_COLUMNS,
+
+def _validate_report_date(report_date: str) -> str:
+    val = (report_date or "").strip()
+    if not val or not re.fullmatch(r"\d{4}/\d{2}/\d{2}", val):
+        raise HTTPException(
+            status_code=400,
+            detail="فرمت تاریخ گزارش نامعتبر است. لطفاً تاریخ را به صورت YYYY/MM/DD وارد کنید.",
+        )
+    return val
+
+
+@router.post("/preview-excel", summary="پیش‌نمایش و اعتبارسنجی فایل اکسل گزارش مالی")
+async def preview_financial_excel(
+    file: UploadFile = File(...),
+    report_date: str = Form(...),
+):
+    validated_date = _validate_report_date(report_date)
+    rows = await _parse_and_validate_financial_excel(file)
+    injected_rows = [{REPORT_DATE_COL: validated_date, **r} for r in rows]
+    total = len(injected_rows)
+    if total <= 6:
+        head_rows = injected_rows
+        tail_rows = []
+        omitted = 0
+    else:
+        head_rows = injected_rows[:3]
+        tail_rows = injected_rows[-3:]
+        omitted = total - 6
+
+    out_columns = [REPORT_DATE_COL] + [c for c in REQUIRED_FINANCIAL_COLUMNS if c != REPORT_DATE_COL]
+    return {
+        "ok": True,
+        "total_rows": total,
+        "columns": out_columns,
         "head_rows": head_rows,
         "tail_rows": tail_rows,
         "omitted_count": omitted,
@@ -719,10 +770,23 @@ async def preview_financial_excel(file: UploadFile = File(...)):
 
 
 @router.post("/import-excel", summary="ثبت نهایی گزارش مالی از فایل اکسل")
+
 async def import_financial_excel(file: UploadFile = File(...)):
     rows = await _parse_and_validate_financial_excel(file)
     _financial_reports_store.extend(rows)
     return {
         "ok": True,
         "imported_count": len(rows),
+async def import_financial_excel(
+    file: UploadFile = File(...),
+    report_date: str = Form(...),
+):
+    validated_date = _validate_report_date(report_date)
+    rows = await _parse_and_validate_financial_excel(file)
+    injected_rows = [{REPORT_DATE_COL: validated_date, **r} for r in rows]
+    _financial_reports_store.extend(injected_rows)
+    return {
+        "ok": True,
+        "imported_count": len(injected_rows),
+
     }
