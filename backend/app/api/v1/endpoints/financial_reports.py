@@ -47,7 +47,6 @@ REQUIRED_FINANCIAL_COLUMNS = [
 
 # Required non-null fields (and therefore required headers).
 REQUIRED_NOT_NULL_STRINGS = [
-    REPORT_DATE_COL,
     "شماره قرارداد",
     "وضعیت قرارداد",
     "مبلغ پیش پرداخت",
@@ -467,26 +466,6 @@ def _validate_and_build_rows(mapped_df: pl.DataFrame) -> List[dict]:
             f"ستون «{canonical}» الزامی است و نمی‌تواند خالی باشد.",
         )
 
-    append_errors(
-        ~non_empty_expr(REPORT_DATE_COL),
-
-        REPORT_DATE_COL,
-        f"ستون «{REPORT_DATE_COL}» الزامی است و نمی‌تواند خالی باشد.",
-    )
-    append_errors(
-        non_empty_expr(REPORT_DATE_COL) & ~valid_date_expr(REPORT_DATE_COL),
-        REPORT_DATE_COL,
-        "فرمت تاریخ باید YYYY/MM/DD باشد.",
-
-            f"ستون «{REPORT_DATE_COL}» الزامی است و نمی‌تواند خالی باشد.",
-    )
-    append_errors(
-        non_empty_expr(REPORT_DATE_COL) & ~valid_date_expr(REPORT_DATE_COL),
-            "فرمت تاریخ باید YYYY/MM/DD باشد.",
-
-        include_value=True,
-        value_column=f"__trim_{REPORT_DATE_COL}",
-    )
     append_errors(
         non_empty_expr(DATE_COL) & ~valid_date_expr(DATE_COL),
         DATE_COL,
